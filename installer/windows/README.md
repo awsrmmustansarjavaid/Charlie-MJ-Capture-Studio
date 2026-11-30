@@ -1,12 +1,9 @@
 # Windows installer
 
-WiX Toolset packaging is planned here. The installer must:
+The GitHub Actions workflow compiles `CharlieMJ-CaptureStudio-Setup.exe` using Inno Setup.
 
-1. Install the published WPF application and required runtime dependencies.
-2. Install the Native Messaging host executable.
-3. Register a Native Messaging manifest with the user's exact Chrome extension ID.
-4. Create Start Menu shortcuts and optional desktop shortcut.
-5. Support clean uninstall and removal of its own registry entries.
-6. Never delete the user's screenshots, recordings or projects during uninstall.
+The installer installs the self-contained `win-x64` WPF application, creates Start Menu shortcuts, optionally creates a desktop shortcut, and registers an uninstaller. It does not remove user capture data on uninstall.
 
-Do not ship a production installer until the Native Messaging host routing and extension ID registration are implemented and tested.
+The portable executable is also published separately. The portable executable is self-contained for Windows x64 and does not require a separately installed .NET Desktop Runtime.
+
+The Chrome extension is packaged as a separate ZIP because Chrome extensions are installed through Chrome's extension manager, not by copying files into the Windows application installer.

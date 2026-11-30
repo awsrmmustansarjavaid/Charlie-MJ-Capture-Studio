@@ -15,4 +15,4 @@ Load this folder as an unpacked extension from `chrome://extensions`.
 - Tab/window/desktop recording with explicit browser consent.
 - Native Messaging integration with the Windows application.
 
-The icon PNG files are generated placeholders in this source package; replace them with final branded exports before store submission.
+The extension package includes the current branded PNG icon exports. Review Chrome Web Store listing assets and policies before store submission.

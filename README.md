@@ -101,3 +101,27 @@ and upload the published output as a workflow artifact.
 ## License
 
 This project currently uses the MIT License. Review third-party dependency licenses before distributing a bundled installer or FFmpeg build.
+
+
+## Downloadable Windows and Chrome packages
+
+The single GitHub Actions workflow produces three distributable files in one workflow artifact:
+
+- `CharlieMJ-CaptureStudio-Setup.exe` — Windows x64 installer with Start Menu shortcut and uninstaller.
+- `CharlieMJ-CaptureStudio-Portable.exe` — self-contained Windows x64 portable executable.
+- `Charlie-MJ-Capture-Studio-Chrome-Extension.zip` — installable Chrome extension package.
+
+To download them: open **GitHub → Actions → latest successful run → Artifacts** and download `Charlie-MJ-Capture-Studio-Windows-and-Chrome`.
+
+### Install the Windows application
+
+Run `CharlieMJ-CaptureStudio-Setup.exe` and follow the setup wizard. The portable executable can instead be run directly on Windows x64.
+
+### Install the Chrome extension
+
+1. Extract `Charlie-MJ-Capture-Studio-Chrome-Extension.zip` to a permanent folder.
+2. Open `chrome://extensions` in Google Chrome.
+3. Enable **Developer mode**.
+4. Select **Load unpacked** and choose the extracted folder containing `manifest.json`.
+
+The extension currently supports visible-tab PNG screenshots. Screen recording, full-page stitching, native messaging handoff, and the planned editing/PDF features are not implemented in this initial build. The desktop app currently provides full virtual-desktop screenshots; it is not yet a complete screen recorder or image/video/PDF editor.
