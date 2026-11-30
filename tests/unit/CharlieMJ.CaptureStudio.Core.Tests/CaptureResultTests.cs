@@ -1,3 +1,4 @@
+using Xunit;
 using CharlieMJ.CaptureStudio.Core.Models;
 
 namespace CharlieMJ.CaptureStudio.Core.Tests;

@@ -73,6 +73,20 @@ The Native Messaging host is a separate executable. Chrome requires a registered
 
 The extension requests `activeTab`, `downloads`, and `storage`. The desktop application does not upload captured content. Captures are written to the user's Pictures folder by default, under `Charlie MJ Capture Studio`.
 
+## GitHub Actions
+
+The repository has one workflow file: `.github/workflows/desktop-ci.yml`.
+It uses one `windows-latest` runner and one job to validate the Chrome
+extension, restore/build/test the .NET solution, publish the Windows app,
+and upload the published output as a workflow artifact.
+
+## Branding assets
+
+- `branding/logo/svg/`: editable SVG master.
+- `branding/logo/png/`: PNG logo exports from 16px to 512px.
+- `branding/logo/charlie-mj-capture-studio.ico`: Windows application icon.
+- `src/extension/chrome/icons/`: Chrome extension icons (16, 32, 48, 128).
+
 ## Code quality
 
 - Nullable reference types enabled.
