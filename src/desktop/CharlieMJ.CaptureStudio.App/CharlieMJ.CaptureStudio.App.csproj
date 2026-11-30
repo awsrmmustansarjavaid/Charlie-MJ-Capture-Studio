@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <ApplicationIcon>Assets\capture-studio.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Debug" />
+    <ProjectReference Include="..\CharlieMJ.CaptureStudio.Core\CharlieMJ.CaptureStudio.Core.csproj" />
+    <ProjectReference Include="..\CharlieMJ.CaptureStudio.Application\CharlieMJ.CaptureStudio.Application.csproj" />
+    <ProjectReference Include="..\CharlieMJ.CaptureStudio.Infrastructure\CharlieMJ.CaptureStudio.Infrastructure.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="Assets\**\*" />
+  </ItemGroup>
+</Project>
