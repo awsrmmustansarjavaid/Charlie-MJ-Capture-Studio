@@ -4,7 +4,7 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
-    <ApplicationIcon>Assets\capture-studio.ico</ApplicationIcon>
+    <ApplicationIcon>..\..\..\assets\program\charlie-mj-capture-studio.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" />
@@ -13,8 +13,5 @@
     <ProjectReference Include="..\CharlieMJ.CaptureStudio.Core\CharlieMJ.CaptureStudio.Core.csproj" />
     <ProjectReference Include="..\CharlieMJ.CaptureStudio.Application\CharlieMJ.CaptureStudio.Application.csproj" />
     <ProjectReference Include="..\CharlieMJ.CaptureStudio.Infrastructure\CharlieMJ.CaptureStudio.Infrastructure.csproj" />
-  </ItemGroup>
-  <ItemGroup>
-    <Resource Include="Assets\**\*" />
   </ItemGroup>
 </Project>

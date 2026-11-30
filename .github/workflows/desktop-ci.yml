@@ -31,10 +31,13 @@ jobs:
           if ($manifest.manifest_version -ne 3) {
             throw "Chrome extension must use Manifest V3."
           }
-          foreach ($file in @("popup.html", "popup.js", "popup.css")) {
+          foreach ($file in @("popup.html", "popup.js", "popup.css", "assets/icons/icon16.png", "assets/icons/icon32.png", "assets/icons/icon48.png", "assets/icons/icon128.png")) {
             if (-not (Test-Path "src/extension/chrome/$file")) {
               throw "Missing Chrome extension file: $file"
             }
+          }
+          if (-not (Test-Path "assets/program/charlie-mj-capture-studio.ico")) {
+            throw "Missing Windows application icon."
           }
 
       - name: Restore NuGet dependencies

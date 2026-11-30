@@ -28,7 +28,10 @@ src/
 docs/
 installer/windows/
 tests/
-branding/logo/
+assets/
+└── program/                 # Windows application icon and logo exports
+src/extension/chrome/assets/icons/  # Chrome extension icons (packaged with extension)
+branding/logo/                         # Editable brand source files
 ```
 
 ## Requirements
@@ -82,10 +85,9 @@ and upload the published output as a workflow artifact.
 
 ## Branding assets
 
-- `branding/logo/svg/`: editable SVG master.
-- `branding/logo/png/`: PNG logo exports from 16px to 512px.
-- `branding/logo/charlie-mj-capture-studio.ico`: Windows application icon.
-- `src/extension/chrome/icons/`: Chrome extension icons (16, 32, 48, 128).
+- `assets/program/`: Windows application ICO and PNG/SVG logo exports.
+- `src/extension/chrome/assets/icons/`: Chrome extension icons in 16, 32, 48 and 128px sizes.
+- `branding/logo/`: editable master branding source files.
 
 ## Code quality
 
