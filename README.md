@@ -1,67 +1,50 @@
 # Charlie MJ Capture Studio
 
-**A local-first Windows capture application with a companion Chrome extension.**
+A local-first Windows capture application with a companion Chrome extension.
 
-The repository contains a .NET 10 WPF desktop application, a Manifest V3 Chrome extension, a Native Messaging host foundation, Windows installer configuration, automated tests and one GitHub Actions workflow for Windows and Chrome deliverables.
+**Initial implementation:** WPF desktop shell, Windows screenshot capture, local capture history metadata, Chrome visible-tab capture, and a Native Messaging host foundation.
 
-> This is an actively developed product. The implementation status is documented in [docs/ROADMAP.md](docs/ROADMAP.md); planned modules are not represented as completed features.
+> This repository is an actively developed foundation, not a claim that every planned editor or recording feature is already implemented. See [ROADMAP.md](docs/ROADMAP.md).
 
 ## Product principles
 
-- **Local-first:** captures are saved on the user's device.
-- **No OCR or text extraction:** OCR, image-to-text processing, searchable screenshot indexing and related dependencies are intentionally excluded.
-- **Privacy-conscious:** no mandatory account, cloud upload or background recording.
-- **Modular:** desktop, extension, shared protocol and documentation have separate responsibilities.
-- **User initiated:** recording starts only after an explicit user action and can be stopped by the user.
-
-## Current functionality
-
-### Windows application
-
-- Full virtual-desktop PNG screenshots across connected displays.
-- Drag-to-select rectangular screenshot capture.
-- Drag-to-select desktop video recording to MP4 through the bundled FFmpeg engine.
-- Settings page for output folder, filename prefix, frame rate and recording quality.
-
-### Chrome extension
-
-- Visible viewport, full-page scroll-and-stitch, selected webpage-area, all-tab and URL-list screenshots.
-- Custom caption footer rendered into screenshot images.
-- Dedicated options page for caption, filename prefix, PNG/JPEG format, image quality, recording frame rate and video quality.
-- Browser-tab, selected webpage-area, screen and window recording to WebM.
-- Chrome Downloads integration and local-only processing.
-
-Chrome restrictions apply to protected pages, browser-internal URLs and some PDF interfaces. Full-page stitching may require review on pages with sticky headers, lazy loading, dynamic content or very large dimensions. Chrome recordings are video-only in this release. The Windows recorder currently records selected desktop video without microphone or system audio.
-
-### Planned or partial modules
-
-Image editing, PDF creation, video editing, persistent capture library, complete Native Messaging handoff, webcam overlays and audio capture/mixing remain planned. See [the detailed status table](docs/ROADMAP.md).
+- Local-first: screenshots and recordings remain on the user's device.
+- No OCR, text recognition, or image-to-text processing.
+- No mandatory account or cloud service.
+- Modular architecture with documented public APIs.
+- Browser and desktop components can operate independently where supported.
 
 ## Repository layout
 
 ```text
-.github/workflows/                  # Single Windows + Chrome build workflow
-assets/program/                     # Windows app branding
-branding/                           # Master logo assets and guidelines
-docs/                               # Architecture, development and product status
-installer/windows/                  # Inno Setup installer configuration
-scripts/                             # Build-time validation scripts
-src/desktop/                         # .NET desktop solution projects
-src/extension/chrome/                # Manifest V3 Chrome extension
-tests/                               # Automated .NET tests
+src/
+  desktop/
+    CharlieMJ.CaptureStudio.Core/
+    CharlieMJ.CaptureStudio.Application/
+    CharlieMJ.CaptureStudio.Infrastructure/
+    CharlieMJ.CaptureStudio.App/
+    CharlieMJ.CaptureStudio.NativeHost/
+  extension/chrome/
+docs/
+installer/windows/
+tests/
+assets/
+└── program/                 # Windows application icon and logo exports
+src/extension/chrome/assets/icons/  # Chrome extension icons (packaged with extension)
+branding/logo/                         # Editable brand source files
 ```
 
 ## Requirements
 
-- Windows 10 version 1903 or later; Windows 11 recommended for running the desktop application.
-- .NET 10 SDK for development and builds.
-- Google Chrome 116 or later for the extension.
-- Node.js 24 for extension validation.
-- Inno Setup 6 to compile the Windows installer locally.
+- Windows 10 version 1903 or later; Windows 11 recommended.
+- .NET 10 SDK.
+- Visual Studio 2026 or a compatible .NET 10 SDK installation.
+- Google Chrome for extension development.
+- Git.
 
 ## Build the Windows solution
 
-From the repository root in PowerShell:
+From the repository root:
 
 ```powershell
 dotnet restore .\CharlieMJ.CaptureStudio.sln
@@ -69,7 +52,7 @@ dotnet build .\CharlieMJ.CaptureStudio.sln -c Release
 dotnet test .\CharlieMJ.CaptureStudio.sln -c Release
 ```
 
-Run the desktop application:
+Run the WPF application:
 
 ```powershell
 dotnet run --project .\src\desktop\CharlieMJ.CaptureStudio.App\CharlieMJ.CaptureStudio.App.csproj
@@ -81,51 +64,94 @@ dotnet run --project .\src\desktop\CharlieMJ.CaptureStudio.App\CharlieMJ.Capture
 2. Enable **Developer mode**.
 3. Select **Load unpacked**.
 4. Choose `src/extension/chrome`.
-5. Pin Charlie MJ Capture Studio to the toolbar.
+5. Pin the extension to the toolbar.
 
-The extension requests `activeTab`, `downloads`, `storage`, `tabs`, `scripting`, `tabCapture`, `desktopCapture` and `offscreen` permissions for its capture and recording features. Chrome may display additional prompts when recording begins.
-
-For `file://` pages, enable **Allow access to file URLs** manually in the extension details. To use the extension in Incognito, enable **Allow in Incognito** manually. Chrome does not allow an extension to grant these permissions to itself.
-
-## GitHub Actions: one workflow, two deliverable types
-
-The single workflow is `.github/workflows/build-windows-and-chrome.yml`. It runs on pushes to `main`, pull requests targeting `main`, version tags (`v*`) and manual dispatch.
-
-It validates the extension, checks JavaScript syntax, restores/builds/tests the .NET solution, downloads the FFmpeg recording engine, publishes a self-contained Windows x64 application, compiles the Inno Setup installer and packages the Chrome extension. A successful run uploads:
-
-- `CharlieMJ-CaptureStudio-Setup.exe` — Windows installer with FFmpeg.
-- `CharlieMJ-CaptureStudio-Portable.exe` — self-contained Windows x64 application executable.
-- `CharlieMJ-CaptureStudio-Portable-Package.zip` — complete portable folder, including FFmpeg; use this package for portable desktop recording.
-- `Charlie-MJ-Capture-Studio-Chrome-Extension.zip` — unpacked-install Chrome extension archive.
-
-To download build outputs, open **GitHub → Actions → latest successful workflow run → Artifacts**. Every successful push to `main` publishes a uniquely tagged nightly prerelease; pushing a version tag such as `v1.0.0` publishes a stable GitHub Release. Pull requests build and upload artifacts but do not publish releases. See [docs/GITHUB-RELEASES.md](docs/GITHUB-RELEASES.md) for details.
+The current extension supports visible-tab screenshots. Full-page stitching and desktop-to-extension handoff are tracked in the roadmap.
 
 ## Native Messaging
 
-A Native Messaging host foundation is included. Chrome requires a registered host manifest containing the exact extension ID in `allowed_origins`. Desktop command routing, registration and end-to-end integration are still under development. See [docs/NATIVE-MESSAGING.md](docs/NATIVE-MESSAGING.md).
+The Native Messaging host is a separate executable. Chrome requires a registered host manifest whose `allowed_origins` contains the exact extension ID. See `docs/NATIVE-MESSAGING.md` before enabling the integration.
 
-## Privacy and data handling
+## Privacy and permissions
 
-- No OCR, text extraction or image-to-text processing is included.
-- Captures are not automatically uploaded to a cloud service.
-- Browser recording is user initiated and saved through Chrome Downloads.
-- Incognito use requires explicit user enablement in Chrome.
-- Review [docs/PRIVACY.md](docs/PRIVACY.md) before distributing builds.
+The extension requests `activeTab`, `downloads`, and `storage`. The desktop application does not upload captured content. Captures are written to the user's Pictures folder by default, under `Charlie MJ Capture Studio`.
+
+## GitHub Actions
+
+The repository has one workflow file: `.github/workflows/desktop-ci.yml`.
+It uses one `windows-latest` runner and one job to validate the Chrome
+extension, restore/build/test the .NET solution, publish the Windows app,
+and upload the published output as a workflow artifact.
+
+## Branding assets
+
+- `assets/program/`: Windows application ICO and PNG/SVG logo exports.
+- `src/extension/chrome/assets/icons/`: Chrome extension icons in 16, 32, 48 and 128px sizes.
+- `branding/logo/`: editable master branding source files.
 
 ## Code quality
 
-- Nullable reference types and implicit usings are enabled for .NET projects.
-- Public APIs use XML documentation where appropriate.
-- Extension scripts are external files; inline event handlers are disallowed by validation.
-- Central package version management is used for .NET dependencies.
-- Build and test automation runs on a Windows GitHub-hosted runner.
+- Nullable reference types enabled.
+- Implicit usings enabled.
+- XML documentation enabled for public APIs.
+- Treat warnings as errors in CI after the first stabilization pass.
+- Keep UI code-behind limited to view-specific behavior.
+- Put business logic in Application and Infrastructure services.
 
 ## License
 
-This project uses the MIT License. Review third-party dependency licenses before distributing bundled tools or media codecs.
+This project currently uses the MIT License. Review third-party dependency licenses before distributing a bundled installer or FFmpeg build.
 
-## User guide
 
-See [docs/USER-GUIDE.md](docs/USER-GUIDE.md) for Chrome installation, custom-area capture, captions, recording and Windows settings.
+## Downloadable Windows and Chrome packages
 
-The Windows installer and complete portable ZIP include FFmpeg for MP4 recording. FFmpeg is a third-party component and is distributed under its own license; see the bundled `FFMPEG-NOTICE.txt` and the FFmpeg project website.
+The single GitHub Actions workflow produces three distributable files in one workflow artifact:
+
+- `CharlieMJ-CaptureStudio-Setup.exe` — Windows x64 installer with Start Menu shortcut and uninstaller.
+- `CharlieMJ-CaptureStudio-Portable.exe` — self-contained Windows x64 portable executable.
+- `Charlie-MJ-Capture-Studio-Chrome-Extension.zip` — installable Chrome extension package.
+
+To download them: open **GitHub → Actions → latest successful run → Artifacts** and download `Charlie-MJ-Capture-Studio-Windows-and-Chrome`.
+
+### Install the Windows application
+
+Run `CharlieMJ-CaptureStudio-Setup.exe` and follow the setup wizard. The portable executable can instead be run directly on Windows x64.
+
+### Install the Chrome extension
+
+1. Extract `Charlie-MJ-Capture-Studio-Chrome-Extension.zip` to a permanent folder.
+2. Open `chrome://extensions` in Google Chrome.
+3. Enable **Developer mode**.
+4. Select **Load unpacked** and choose the extracted folder containing `manifest.json`.
+
+The extension currently supports visible-tab PNG screenshots. Screen recording, full-page stitching, native messaging handoff, and the planned editing/PDF features are not implemented in this initial build. The desktop app currently provides full virtual-desktop screenshots; it is not yet a complete screen recorder or image/video/PDF editor.
+
+
+## Current working capture features (v1.0)
+
+### Chrome extension
+
+- **Visible** captures the current tab viewport.
+- **Entire page** scrolls through the active page, captures viewport tiles, and stitches them into one PNG. Chrome limits capture frequency, so this mode waits between frames. Very large pages may exceed the browser canvas memory limit; protected browser pages (`chrome://`, Chrome Web Store, and some PDF viewers) cannot be captured.
+- **Custom region** opens a selection page for drag-to-select cropping of the current viewport.
+- Settings let you choose a subfolder under Chrome's configured Downloads folder. Browsers do not allow an extension to silently choose an arbitrary absolute Windows path; change the root Downloads location in Chrome Settings.
+- Capture history lists recent downloads and can reveal a file in Chrome Downloads.
+
+Install: extract the extension ZIP, visit `chrome://extensions`, enable Developer mode, select **Load unpacked**, and choose the extracted folder containing `manifest.json`.
+
+### Windows application
+
+- **Visible screen** captures the primary display.
+- **Entire desktop** captures all connected monitors in the virtual desktop, including monitors arranged left or above the primary display.
+- **Custom region** opens a dimmed full-screen selector; drag to select a rectangle.
+- Settings persist the screenshot destination folder under the current Windows user profile. Capture history is also stored per user.
+
+### Build and release
+
+The repository has one workflow at `.github/workflows/desktop-ci.yml`. A successful run uploads one artifact containing:
+
+- `CharlieMJ-CaptureStudio-Setup.exe` — Inno Setup installer.
+- `CharlieMJ-CaptureStudio-Portable.exe` — self-contained Windows x64 app.
+- `Charlie-MJ-Capture-Studio-Chrome-Extension.zip` — Chrome extension.
+
+The WPF application currently provides screenshot capture and its settings/history. Screen/window recording, full-page browser video recording, image annotation/editor, and PDF editing/export are not implemented in this release. They should not be treated as available until separately implemented and tested.

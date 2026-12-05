@@ -8,7 +8,7 @@ namespace CharlieMJ.CaptureStudio.Application.Services;
 public interface ICaptureWorkflow
 {
     /// <summary>
-    /// Captures the virtual desktop into the supplied destination or the user's Pictures folder.
+    /// Captures the virtual desktop into the user's Pictures folder.
     /// </summary>
-    Task<CaptureResult> CaptureDesktopAsync(string? destinationDirectory = null, string filenamePrefix = "Capture", CancellationToken cancellationToken = default);
+    Task<CaptureResult> CaptureDesktopAsync(CancellationToken cancellationToken = default);
 }

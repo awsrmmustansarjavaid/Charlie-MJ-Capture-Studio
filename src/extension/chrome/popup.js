@@ -1,227 +1,74 @@
-const statusText = document.querySelector("#status");
-const controls = [...document.querySelectorAll("button")];
-const recordingStart = document.querySelector("#startRecording");
-const recordingStop = document.querySelector("#stopRecording");
-const captionInput = document.querySelector("#captureCaption");
+const $ = (s) => document.querySelector(s);
+const captureButton = $('#capture');
+const statusText = $('#status');
+const setStatus = (s) => { statusText.textContent = s; };
 
-/** Display an accessible status message in the extension popup. */
-function setStatus(message) { statusText.textContent = message; }
-
-/** Keep controls consistent while an operation is in progress. */
-function setBusy(isBusy) {
-  controls.forEach((control) => {
-    if (control !== recordingStop && control.id !== "openSettings") control.disabled = isBusy;
-  });
+async function getSettings() {
+  const data = await chrome.storage.local.get({ saveFolder: 'Charlie-MJ-Capture-Studio', format: 'png' });
+  return data;
 }
-
-/** Produce a filesystem-safe timestamp for output filenames. */
-function timestamp() {
-  return new Date().toISOString().replaceAll(":", "-").replaceAll(".", "-");
+function stamp() { return new Date().toISOString().replaceAll(':','-').replaceAll('.','-'); }
+async function saveDataUrl(dataUrl, mode) {
+  const settings = await getSettings();
+  const tab = (await chrome.tabs.query({active:true,currentWindow:true}))[0];
+  const safeTitle = (tab?.title || 'capture').replace(/[\\/:*?"<>|]/g,'_').slice(0,70);
+  const filename = `${settings.saveFolder}/${safeTitle}-${mode}-${stamp()}.${settings.format}`;
+  const id = await chrome.downloads.download({url:dataUrl,filename,saveAs:false,conflictAction:'uniquify'});
+  const history = (await chrome.storage.local.get({history:[]})).history;
+  history.unshift({id,filename,url:tab?.url||'',title:safeTitle,createdAt:new Date().toISOString(),mode});
+  await chrome.storage.local.set({history:history.slice(0,100)});
 }
-
-/** Read the user's current caption preference. */
-async function getCaption() {
-  const { captureCaption = "" } = await chrome.storage.local.get("captureCaption");
-  return captionInput.value.trim() || captureCaption;
+async function captureVisible(tab) {
+  const url = await chrome.tabs.captureVisibleTab(tab.windowId,{format:'png'});
+  await saveDataUrl(url,'visible');
 }
-
-/** Store a caption and send the image processing request to the offscreen page. */
-async function processImage(dataUrl, options = {}) {
-  const settings = await chrome.storage.local.get({ filenamePrefix: "Charlie-MJ-Captures", imageFormat: "png", imageQuality: 90 });
-  const extension = settings.imageFormat === "jpeg" ? "jpg" : "png";
-  const filename = options.filename || `${settings.filenamePrefix}/${options.label || "Capture"}-${timestamp()}.${extension}`;
-  const response = await chrome.runtime.sendMessage({
-    type: "PROCESS_CAPTURE_IMAGE", dataUrl, caption: await getCaption(), filename,
-    crop: options.crop || null, imageFormat: settings.imageFormat, imageQuality: Number(settings.imageQuality)
-  });
-  if (!response?.ok) throw new Error(response?.error || "Image processing failed.");
-}
-
-/** Capture the visible viewport and apply the configured caption. */
-async function captureVisible(tabId, label = "Visible") {
-  const tab = await chrome.tabs.get(tabId);
-  const image = await chrome.tabs.captureVisibleTab(tab.windowId, { format: "png" });
-  await processImage(image, { label });
-}
-
-/** Wait for a newly navigated batch tab to finish loading. */
-function waitForTabLoad(tabId, timeoutMs = 30000) {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      chrome.tabs.onUpdated.removeListener(onUpdated);
-      reject(new Error("The page did not finish loading before the timeout."));
-    }, timeoutMs);
-    function onUpdated(updatedTabId, changeInfo) {
-      if (updatedTabId === tabId && changeInfo.status === "complete") {
-        clearTimeout(timer);
-        chrome.tabs.onUpdated.removeListener(onUpdated);
-        resolve();
-      }
-    }
-    chrome.tabs.onUpdated.addListener(onUpdated);
-  });
-}
-
-/**
- * Scroll and stitch a long page. The original page position is restored even
- * when capture fails, and the final image receives the selected caption.
- */
-async function captureFullPage(tabId) {
-  const [{ result: page }] = await chrome.scripting.executeScript({
-    target: { tabId },
-    func: () => ({
-      width: Math.max(document.documentElement.scrollWidth, document.body?.scrollWidth ?? 0),
-      height: Math.max(document.documentElement.scrollHeight, document.body?.scrollHeight ?? 0),
-      viewportWidth: window.innerWidth, viewportHeight: window.innerHeight,
-      scrollX: window.scrollX, scrollY: window.scrollY,
-      devicePixelRatio: window.devicePixelRatio || 1
-    })
-  });
-  const tab = await chrome.tabs.get(tabId);
-  const scale = Math.max(1, Math.min(2, page.devicePixelRatio));
-  const canvas = new OffscreenCanvas(Math.ceil(page.width * scale), Math.ceil(page.height * scale));
-  const context = canvas.getContext("2d", { alpha: false });
+const sleep = (ms) => new Promise(r=>setTimeout(r,ms));
+async function captureEntire(tab) {
+  const [{result:metrics}] = await chrome.scripting.executeScript({target:{tabId:tab.id},func:()=>({width:Math.max(document.documentElement.scrollWidth,document.body?.scrollWidth||0),height:Math.max(document.documentElement.scrollHeight,document.body?.scrollHeight||0),vw:window.innerWidth,vh:window.innerHeight,dpr:window.devicePixelRatio,oldX:scrollX,oldY:scrollY})});
+  if (!metrics || metrics.width<=0 || metrics.height<=0) throw new Error('This page cannot be captured.');
+  if (metrics.width*metrics.height>120_000_000 || metrics.width*metrics.dpr>30000 || metrics.height*metrics.dpr>30000) throw new Error('This page is too large to stitch safely in one browser image. Try a smaller page or use Visible capture.');
+  const shots=[];
   try {
-    for (let y = 0; y < page.height; y += page.viewportHeight) {
-      for (let x = 0; x < page.width; x += page.viewportWidth) {
-        await chrome.scripting.executeScript({ target: { tabId }, args: [x, y],
-          func: (scrollX, scrollY) => window.scrollTo(scrollX, scrollY) });
-        await new Promise((resolve) => setTimeout(resolve, 550));
-        const dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, { format: "png" });
-        const bitmap = await createImageBitmap(await (await fetch(dataUrl)).blob());
-        const dx = Math.round(x * scale), dy = Math.round(y * scale);
-        const width = Math.min(bitmap.width, canvas.width - dx);
-        const height = Math.min(bitmap.height, canvas.height - dy);
-        context.drawImage(bitmap, 0, 0, width, height, dx, dy, width, height);
-        bitmap.close();
+    for(let y=0;y<metrics.height;y+=metrics.vh){
+      for(let x=0;x<metrics.width;x+=metrics.vw){
+        const [{result:position}] = await chrome.scripting.executeScript({target:{tabId:tab.id},func:({x,y})=>{window.scrollTo({left:x,top:y,behavior:'instant'});return {x:window.scrollX,y:window.scrollY};},args:[{x,y}]});
+        await sleep(550); // captureVisibleTab is rate-limited by Chrome.
+        const data=await chrome.tabs.captureVisibleTab(tab.windowId,{format:'png'});
+        shots.push({data,x:position.x,y:position.y});
       }
     }
   } finally {
-    await chrome.scripting.executeScript({ target: { tabId }, args: [page.scrollX, page.scrollY],
-      func: (scrollX, scrollY) => window.scrollTo(scrollX, scrollY) });
+    await chrome.scripting.executeScript({target:{tabId:tab.id},func:({x,y})=>window.scrollTo({left:x,top:y,behavior:'instant'}),args:[{x:metrics.oldX,y:metrics.oldY}]}).catch(()=>{});
   }
-  const blob = await canvas.convertToBlob({ type: "image/png" });
-  const dataUrl = await new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(blob);
-  });
-  await processImage(dataUrl, { label: "Full-Page" });
-}
-
-/** Execute a popup action with common progress and error handling. */
-async function runCapture(label, operation) {
-  setBusy(true); setStatus(`${label}…`);
-  try { await operation(); setStatus(`${label} completed. Check your Downloads folder.`); }
-  catch (error) { setStatus(error instanceof Error ? error.message : `${label} failed.`); }
-  finally { setBusy(false); }
-}
-
-async function activeTab() {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (!tab?.id || !tab.windowId) throw new Error("No capturable active tab was found.");
-  return tab;
-}
-
-document.querySelector("#openSettings").addEventListener("click", () => chrome.runtime.openOptionsPage());
-captionInput.addEventListener("change", () => chrome.storage.local.set({ captureCaption: captionInput.value.trim() }));
-chrome.storage.local.get("captureCaption").then(({ captureCaption = "" }) => { captionInput.value = captureCaption; });
-
-document.querySelector("#captureVisible").addEventListener("click", () => runCapture("Visible-area capture", async () => {
-  const tab = await activeTab(); await captureVisible(tab.id);
-}));
-
-document.querySelector("#captureFullPage").addEventListener("click", () => runCapture("Full-page capture", async () => {
-  const tab = await activeTab(); await captureFullPage(tab.id);
-}));
-
-document.querySelector("#captureArea").addEventListener("click", async () => {
-  try {
-    const tab = await activeTab();
-    setStatus("Select a rectangle on the webpage. Press Escape to cancel.");
-    const response = await chrome.runtime.sendMessage({ type: "CAPTURE_SELECTED_AREA", tabId: tab.id, windowId: tab.windowId });
-    if (!response?.ok) throw new Error(response?.error || "Area capture was cancelled.");
-    setStatus("Selected area saved to Downloads.");
-  } catch (error) { setStatus(error.message || "Area capture failed."); }
-});
-
-document.querySelector("#captureAllTabs").addEventListener("click", () => runCapture("All-tabs capture", async () => {
-  const tabs = await chrome.tabs.query({ currentWindow: true });
-  const active = await activeTab();
-  try {
-    for (const tab of tabs.filter((item) => item.id && item.url?.startsWith("http"))) {
-      await chrome.tabs.update(tab.id, { active: true });
-      await new Promise((resolve) => setTimeout(resolve, 300));
-      await captureVisible(tab.id, `Tab-${tab.id}`);
-    }
-  } finally { await chrome.tabs.update(active.id, { active: true }); }
-}));
-
-document.querySelector("#captureUrls").addEventListener("click", () => runCapture("URL batch capture", async () => {
-  const urls = document.querySelector("#urlList").value.split(/\r?\n/).map((value) => value.trim()).filter(Boolean);
-  if (!urls.length) throw new Error("Enter at least one URL.");
-  const createdTabs = [];
-  try {
-    for (const value of urls) {
-      const url = new URL(value);
-      if (!/^https?:$/.test(url.protocol)) throw new Error(`Unsupported URL: ${value}`);
-      const tab = await chrome.tabs.create({ url: url.href, active: true });
-      createdTabs.push(tab.id); await waitForTabLoad(tab.id); await captureVisible(tab.id, "Batch");
-    }
-  } finally { for (const tabId of createdTabs) await chrome.tabs.remove(tabId).catch(() => {}); }
-}));
-
-async function beginRecording(kind) {
-  const tab = await activeTab();
-  let streamId;
-  if (kind === "tab") {
-    streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tab.id });
-  } else {
-    const response = await chrome.runtime.sendMessage({ type: "REQUEST_DESKTOP_RECORDING" });
-    if (!response?.ok) throw new Error(response?.error || "Screen recording could not start.");
-    recordingStart.disabled = true;
-    document.querySelector("#startScreenRecording").disabled = true;
-    recordingStop.disabled = false;
-    setStatus("Recording selected screen/window. Use Stop to save.");
-    return;
+  const canvas=document.createElement('canvas'); canvas.width=Math.round(metrics.width*metrics.dpr); canvas.height=Math.round(metrics.height*metrics.dpr);
+  const ctx=canvas.getContext('2d');
+  for(const shot of shots){
+    const img=await createImageBitmap(await (await fetch(shot.data)).blob());
+    const sx=Math.round(shot.x*metrics.dpr), sy=Math.round(shot.y*metrics.dpr);
+    const dw=Math.min(img.width,canvas.width-sx), dh=Math.min(img.height,canvas.height-sy);
+    if(dw>0&&dh>0)ctx.drawImage(img,0,0,dw,dh,sx,sy,dw,dh);
+    img.close();
   }
-  const response = await chrome.runtime.sendMessage({ type: "START_RECORDING", streamId, source: kind });
-  if (!response?.ok) throw new Error(response?.error || "Recording could not start.");
-  recordingStart.disabled = true;
-  document.querySelector("#startAreaRecording").disabled = true;
-  document.querySelector("#startScreenRecording").disabled = true;
-  recordingStop.disabled = false;
-  setStatus(kind === "tab" ? "Recording browser tab. Use Stop to save." : "Recording selected screen/window. Use Stop to save.");
+  return canvas.toDataURL('image/png');
 }
-
-recordingStart.addEventListener("click", () => beginRecording("tab").catch((error) => setStatus(error.message)));
-document.querySelector("#startAreaRecording").addEventListener("click", async () => {
+async function captureCustom(tab) {
+  const data=await chrome.tabs.captureVisibleTab(tab.windowId,{format:'png'});
+  await chrome.storage.session.set({selectionImage:data,selectionTabId:tab.id});
+  await chrome.tabs.create({url:chrome.runtime.getURL('selection.html')});
+}
+captureButton.addEventListener('click',async()=>{
+  captureButton.disabled=true;
   try {
-    const tab = await activeTab();
-    setStatus("Select the webpage area to record. Press Escape to cancel.");
-    const response = await chrome.runtime.sendMessage({ type: "REQUEST_SELECTED_AREA_RECORDING", tabId: tab.id });
-    if (!response?.ok) throw new Error(response?.error || "Selected-area recording could not start.");
-    recordingStart.disabled = true; document.querySelector("#startAreaRecording").disabled = true;
-    document.querySelector("#startScreenRecording").disabled = true; recordingStop.disabled = false;
-    setStatus("Recording selected webpage area. Use Stop to save.");
-  } catch (error) { setStatus(error.message || "Selected-area recording failed."); }
+    const tab=(await chrome.tabs.query({active:true,currentWindow:true}))[0];
+    if(!tab?.id||!tab.windowId)throw new Error('No active tab found.');
+    const mode=$('#mode').value;
+    setStatus(mode==='visible'?'Capturing visible area…':mode==='entire'?'Capturing full page…':'Opening region selector…');
+    if(mode==='visible')await captureVisible(tab);
+    else if(mode==='entire'){const url=await captureEntire(tab);await saveDataUrl(url,'entire');}
+    else await captureCustom(tab);
+    if(mode!=='custom')setStatus('Capture saved to your configured Chrome download folder.');
+  } catch(e){setStatus(e?.message||'Capture failed.');}
+  finally{captureButton.disabled=false;}
 });
-document.querySelector("#startScreenRecording").addEventListener("click", () => beginRecording("desktop").catch((error) => setStatus(error.message)));
-recordingStop.addEventListener("click", async () => {
-  try {
-    const response = await chrome.runtime.sendMessage({ type: "STOP_RECORDING" });
-    if (!response?.ok) throw new Error(response?.error || "Could not stop recording.");
-    setStatus("Recording saved to Downloads.");
-  } catch (error) { setStatus(error.message); }
-  finally {
-    recordingStart.disabled = false;
-    document.querySelector("#startAreaRecording").disabled = false;
-    document.querySelector("#startScreenRecording").disabled = false;
-    recordingStop.disabled = true;
-  }
-});
-
-chrome.runtime.sendMessage({ type: "GET_RECORDING_STATE" }).then((state) => {
-  if (state?.recording) { recordingStart.disabled = true; document.querySelector("#startAreaRecording").disabled = true; document.querySelector("#startScreenRecording").disabled = true; recordingStop.disabled = false; setStatus("A recording is active. Stop it here when finished."); }
-}).catch(() => {});
+$('#settings').onclick=$('#openSettings').onclick=()=>chrome.runtime.openOptionsPage();
+$('#history').onclick=()=>chrome.tabs.create({url:chrome.runtime.getURL('history.html')});
