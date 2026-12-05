@@ -6,16 +6,16 @@ using CharlieMJ.CaptureStudio.Core.Models;
 namespace CharlieMJ.CaptureStudio.Infrastructure.Capture;
 
 /// <summary>
-/// Captures the Windows virtual desktop using the GDI screen-copy API.
-/// This is the initial baseline implementation; Windows Graphics Capture
-/// will be added for advanced window and region capture scenarios.
+/// Captures the Windows virtual desktop or a selected rectangle using GDI.
+/// The region is supplied in physical desktop coordinates by the selection overlay.
 /// </summary>
 public sealed class GdiScreenshotCaptureService : IScreenshotCaptureService
 {
     /// <inheritdoc />
     public Task<CaptureResult> CaptureVirtualDesktopAsync(
         string destinationDirectory,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string filenamePrefix = "Capture")
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(destinationDirectory);
         cancellationToken.ThrowIfCancellationRequested();
@@ -42,7 +42,8 @@ public sealed class GdiScreenshotCaptureService : IScreenshotCaptureService
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        string fileName = $"Capture_{DateTime.Now:yyyyMMdd_HHmmss_fff}.png";
+        string safePrefix = SanitizeFilePrefix(filenamePrefix);
+        string fileName = $"{safePrefix}_{DateTime.Now:yyyyMMdd_HHmmss_fff}.png";
         string filePath = Path.Combine(destinationDirectory, fileName);
 
         using var bitmap = new Bitmap(width, height, PixelFormat.Format32bppArgb);
@@ -65,6 +66,39 @@ public sealed class GdiScreenshotCaptureService : IScreenshotCaptureService
             width,
             height,
             DateTimeOffset.UtcNow));
+    }
+    /// <inheritdoc />
+    public Task<CaptureResult> CaptureRegionAsync(
+        Rectangle region,
+        string destinationDirectory,
+        CancellationToken cancellationToken = default,
+        string filenamePrefix = "Selected_Area")
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(destinationDirectory);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!OperatingSystem.IsWindows())
+            throw new PlatformNotSupportedException("Region capture is supported only on Windows.");
+        if (region.Width < 2 || region.Height < 2)
+            throw new ArgumentOutOfRangeException(nameof(region), "The selected region is too small.");
+
+        Directory.CreateDirectory(destinationDirectory);
+        string filePath = Path.Combine(destinationDirectory, $"{SanitizeFilePrefix(filenamePrefix)}_{DateTime.Now:yyyyMMdd_HHmmss_fff}.png");
+        using var bitmap = new Bitmap(region.Width, region.Height, PixelFormat.Format32bppArgb);
+        using (Graphics graphics = Graphics.FromImage(bitmap))
+        {
+            graphics.CopyFromScreen(region.Left, region.Top, 0, 0,
+                new Size(region.Width, region.Height), CopyPixelOperation.SourceCopy);
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        bitmap.Save(filePath, ImageFormat.Png);
+        return Task.FromResult(new CaptureResult(filePath, region.Width, region.Height, DateTimeOffset.UtcNow));
+    }
+
+    private static string SanitizeFilePrefix(string value)
+    {
+        string prefix = string.IsNullOrWhiteSpace(value) ? "Capture" : value.Trim();
+        foreach (char invalid in Path.GetInvalidFileNameChars()) prefix = prefix.Replace(invalid, '_');
+        return prefix.Length > 48 ? prefix[..48] : prefix;
     }
 }
 

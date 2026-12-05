@@ -10,26 +10,32 @@
   <main class="panel">
     <header>
       <div class="mark" aria-hidden="true">CMJ</div>
-      <div><h1>Charlie MJ</h1><p>Capture Studio</p></div>
+      <div class="brand"><h1>Charlie MJ</h1><p>Capture Studio</p></div>
+      <button id="openSettings" class="icon-button" title="Open settings" aria-label="Open settings">⚙</button>
     </header>
 
     <section aria-labelledby="screenshotsHeading">
-      <h2 id="screenshotsHeading">Screenshots</h2>
+      <h2 id="screenshotsHeading">Screenshot capture</h2>
       <button id="captureVisible" class="primary">Capture visible area</button>
+      <button id="captureArea" class="secondary">Select custom area</button>
       <button id="captureFullPage" class="secondary">Capture full webpage</button>
       <button id="captureAllTabs" class="secondary">Capture all tabs in window</button>
+      <label for="captureCaption">Custom caption (printed on image)</label>
+      <input id="captureCaption" type="text" maxlength="120" placeholder="e.g. Project overview">
     </section>
 
     <section aria-labelledby="batchHeading">
       <h2 id="batchHeading">URL batch capture</h2>
       <label for="urlList">One HTTP or HTTPS URL per line</label>
-      <textarea id="urlList" rows="4" placeholder="https://example.com"></textarea>
+      <textarea id="urlList" rows="3" placeholder="https://example.com"></textarea>
       <button id="captureUrls" class="secondary">Capture URL list</button>
     </section>
 
     <section aria-labelledby="recordingHeading">
-      <h2 id="recordingHeading">Tab recording</h2>
-      <button id="startRecording" class="secondary">Start recording this tab</button>
+      <h2 id="recordingHeading">Recording</h2>
+      <button id="startRecording" class="secondary">Record this browser tab</button>
+      <button id="startAreaRecording" class="secondary">Record selected webpage area</button>
+      <button id="startScreenRecording" class="secondary">Record screen or window</button>
       <button id="stopRecording" class="danger" disabled>Stop and save recording</button>
     </section>
 

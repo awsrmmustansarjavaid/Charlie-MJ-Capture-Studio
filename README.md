@@ -18,24 +18,24 @@ The repository contains a .NET 10 WPF desktop application, a Manifest V3 Chrome 
 
 ### Windows application
 
-- WPF application shell and dependency injection.
-- Initial Windows virtual-desktop screenshot capture, including connected monitors.
-- Local PNG output in the user's Pictures folder.
+- Full virtual-desktop PNG screenshots across connected displays.
+- Drag-to-select rectangular screenshot capture.
+- Drag-to-select desktop video recording to MP4 through the bundled FFmpeg engine.
+- Settings page for output folder, filename prefix, frame rate and recording quality.
 
 ### Chrome extension
 
-- Visible-tab screenshot capture.
-- Full-page screenshot using scroll-and-stitch capture.
-- Capture accessible HTTP(S) tabs in the current browser window.
-- Sequential URL-list capture for HTTP(S) addresses.
-- User-initiated browser-tab recording with WebM output.
-- Chrome Downloads integration.
+- Visible viewport, full-page scroll-and-stitch, selected webpage-area, all-tab and URL-list screenshots.
+- Custom caption footer rendered into screenshot images.
+- Dedicated options page for caption, filename prefix, PNG/JPEG format, image quality, recording frame rate and video quality.
+- Browser-tab, selected webpage-area, screen and window recording to WebM.
+- Chrome Downloads integration and local-only processing.
 
-Chrome restrictions apply to protected pages, browser-internal URLs and some PDF interfaces. Full-page stitching may require review on pages with sticky headers, lazy loading, dynamic content or very large dimensions.
+Chrome restrictions apply to protected pages, browser-internal URLs and some PDF interfaces. Full-page stitching may require review on pages with sticky headers, lazy loading, dynamic content or very large dimensions. Chrome recordings are video-only in this release. The Windows recorder currently records selected desktop video without microphone or system audio.
 
 ### Planned or partial modules
 
-Desktop recording, region/window selection, image editing, PDF creation, video editing, persistent capture library, complete Native Messaging handoff and advanced settings are not yet complete. See [the detailed status table](docs/ROADMAP.md).
+Image editing, PDF creation, video editing, persistent capture library, complete Native Messaging handoff, webcam overlays and audio capture/mixing remain planned. See [the detailed status table](docs/ROADMAP.md).
 
 ## Repository layout
 
@@ -56,7 +56,7 @@ tests/                               # Automated .NET tests
 - Windows 10 version 1903 or later; Windows 11 recommended for running the desktop application.
 - .NET 10 SDK for development and builds.
 - Google Chrome 116 or later for the extension.
-- Node.js 22 for extension validation.
+- Node.js 24 for extension validation.
 - Inno Setup 6 to compile the Windows installer locally.
 
 ## Build the Windows solution
@@ -83,7 +83,7 @@ dotnet run --project .\src\desktop\CharlieMJ.CaptureStudio.App\CharlieMJ.Capture
 4. Choose `src/extension/chrome`.
 5. Pin Charlie MJ Capture Studio to the toolbar.
 
-The extension requests `activeTab`, `downloads`, `storage`, `tabs`, `scripting`, `tabCapture` and `offscreen` permissions for its capture and recording features. Chrome may display additional prompts when recording begins.
+The extension requests `activeTab`, `downloads`, `storage`, `tabs`, `scripting`, `tabCapture`, `desktopCapture` and `offscreen` permissions for its capture and recording features. Chrome may display additional prompts when recording begins.
 
 For `file://` pages, enable **Allow access to file URLs** manually in the extension details. To use the extension in Incognito, enable **Allow in Incognito** manually. Chrome does not allow an extension to grant these permissions to itself.
 
@@ -91,10 +91,11 @@ For `file://` pages, enable **Allow access to file URLs** manually in the extens
 
 The single workflow is `.github/workflows/build-windows-and-chrome.yml`. It runs on pushes to `main`, pull requests targeting `main`, version tags (`v*`) and manual dispatch.
 
-It validates the extension, checks JavaScript syntax, restores/builds/tests the .NET solution, publishes a self-contained Windows x64 executable, compiles the Inno Setup installer and packages the Chrome extension. A successful run uploads:
+It validates the extension, checks JavaScript syntax, restores/builds/tests the .NET solution, downloads the FFmpeg recording engine, publishes a self-contained Windows x64 application, compiles the Inno Setup installer and packages the Chrome extension. A successful run uploads:
 
-- `CharlieMJ-CaptureStudio-Setup.exe` — Windows installer.
-- `CharlieMJ-CaptureStudio-Portable.exe` — self-contained Windows x64 executable.
+- `CharlieMJ-CaptureStudio-Setup.exe` — Windows installer with FFmpeg.
+- `CharlieMJ-CaptureStudio-Portable.exe` — self-contained Windows x64 application executable.
+- `CharlieMJ-CaptureStudio-Portable-Package.zip` — complete portable folder, including FFmpeg; use this package for portable desktop recording.
 - `Charlie-MJ-Capture-Studio-Chrome-Extension.zip` — unpacked-install Chrome extension archive.
 
 To download build outputs, open **GitHub → Actions → latest successful workflow run → Artifacts**. Every successful push to `main` publishes a uniquely tagged nightly prerelease; pushing a version tag such as `v1.0.0` publishes a stable GitHub Release. Pull requests build and upload artifacts but do not publish releases. See [docs/GITHUB-RELEASES.md](docs/GITHUB-RELEASES.md) for details.
@@ -122,3 +123,9 @@ A Native Messaging host foundation is included. Chrome requires a registered hos
 ## License
 
 This project uses the MIT License. Review third-party dependency licenses before distributing bundled tools or media codecs.
+
+## User guide
+
+See [docs/USER-GUIDE.md](docs/USER-GUIDE.md) for Chrome installation, custom-area capture, captions, recording and Windows settings.
+
+The Windows installer and complete portable ZIP include FFmpeg for MP4 recording. FFmpeg is a third-party component and is distributed under its own license; see the bundled `FFMPEG-NOTICE.txt` and the FFmpeg project website.

@@ -10,14 +10,12 @@ public sealed class CaptureWorkflow(IScreenshotCaptureService screenshotCaptureS
     private readonly IScreenshotCaptureService _screenshotCaptureService = screenshotCaptureService;
 
     /// <inheritdoc />
-    public Task<CaptureResult> CaptureDesktopAsync(CancellationToken cancellationToken = default)
+    public Task<CaptureResult> CaptureDesktopAsync(string? destinationDirectory = null, string filenamePrefix = "Capture", CancellationToken cancellationToken = default)
     {
         // Keep user media outside the application installation directory.
         string picturesDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
-        string captureDirectory = Path.Combine(picturesDirectory, "Charlie MJ Capture Studio");
+        string captureDirectory = destinationDirectory ?? Path.Combine(picturesDirectory, "Charlie MJ Capture Studio");
 
-        return _screenshotCaptureService.CaptureVirtualDesktopAsync(
-            captureDirectory,
-            cancellationToken);
+        return _screenshotCaptureService.CaptureVirtualDesktopAsync(captureDirectory, cancellationToken, filenamePrefix);
     }
 }

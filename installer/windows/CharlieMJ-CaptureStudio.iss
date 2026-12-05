@@ -1,6 +1,6 @@
 ; Charlie MJ Capture Studio - Windows installer
 #define AppName "Charlie MJ Capture Studio"
-#define AppVersion "1.0.0"
+#define AppVersion "1.1.0"
 #define AppPublisher "Charlie MJ"
 #define AppExeName "CharlieMJ.CaptureStudio.App.exe"
 

@@ -73,6 +73,26 @@ jobs:
             throw "Expected Windows executable was not produced."
           }
 
+      - name: Download FFmpeg desktop recording engine
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP "ffmpeg-essentials.zip"
+          $extract = Join-Path $env:RUNNER_TEMP "ffmpeg-essentials"
+          Invoke-WebRequest -Uri "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile $archive
+          Expand-Archive -Path $archive -DestinationPath $extract -Force
+          $ffmpeg = Get-ChildItem $extract -Filter ffmpeg.exe -Recurse | Select-Object -First 1
+          if (-not $ffmpeg) { throw "FFmpeg executable was not found in the downloaded archive." }
+          Copy-Item $ffmpeg.FullName "publish/win-x64/ffmpeg.exe" -Force
+          Invoke-WebRequest -Uri "https://www.gnu.org/licenses/gpl-3.0.txt" -OutFile "publish/win-x64/GPL-3.0.txt"
+          @"
+          FFmpeg essentials build is a separately licensed third-party component.
+          Build source and distribution details: https://www.gyan.dev/ffmpeg/builds/
+          FFmpeg source code: https://git.ffmpeg.org/ffmpeg.git
+          Gyan build scripts and notices: https://github.com/GyanD/codexffmpeg
+          This package includes the GPL-3.0 license text in GPL-3.0.txt.
+          Review all third-party notices before redistribution or modification.
+          "@ | Set-Content "publish/win-x64/FFMPEG-NOTICE.txt"
+
       - name: Install Inno Setup
         shell: pwsh
         run: |
@@ -92,13 +112,18 @@ jobs:
             throw "Chrome extension package was not created."
           }
 
-      - name: Collect portable Windows executable
+      - name: Collect portable Windows packages
         shell: pwsh
         run: |
           Copy-Item "publish/win-x64/CharlieMJ.CaptureStudio.App.exe" `
             "dist/CharlieMJ-CaptureStudio-Portable.exe" -Force
+          Compress-Archive -Path "publish/win-x64/*" `
+            -DestinationPath "dist/CharlieMJ-CaptureStudio-Portable-Package.zip" -Force
           if (-not (Test-Path "dist/CharlieMJ-CaptureStudio-Setup.exe")) {
             throw "Windows installer was not produced."
+          }
+          if (-not (Test-Path "publish/win-x64/ffmpeg.exe")) {
+            throw "Bundled FFmpeg executable is missing from the Windows package."
           }
 
       - name: Verify all release files exist
@@ -107,6 +132,7 @@ jobs:
           $requiredFiles = @(
             "dist/CharlieMJ-CaptureStudio-Setup.exe",
             "dist/CharlieMJ-CaptureStudio-Portable.exe",
+            "dist/CharlieMJ-CaptureStudio-Portable-Package.zip",
             "dist/Charlie-MJ-Capture-Studio-Chrome-Extension.zip"
           )
           foreach ($file in $requiredFiles) {
@@ -121,6 +147,7 @@ jobs:
           path: |
             dist/CharlieMJ-CaptureStudio-Setup.exe
             dist/CharlieMJ-CaptureStudio-Portable.exe
+            dist/CharlieMJ-CaptureStudio-Portable-Package.zip
             dist/Charlie-MJ-Capture-Studio-Chrome-Extension.zip
           if-no-files-found: error
           retention-days: 30
@@ -149,6 +176,7 @@ jobs:
           $requiredFiles = @(
             "release-assets/CharlieMJ-CaptureStudio-Setup.exe",
             "release-assets/CharlieMJ-CaptureStudio-Portable.exe",
+            "release-assets/CharlieMJ-CaptureStudio-Portable-Package.zip",
             "release-assets/Charlie-MJ-Capture-Studio-Chrome-Extension.zip"
           )
           foreach ($file in $requiredFiles) {
@@ -190,8 +218,8 @@ jobs:
           gh auth status
 
           $assetPaths = @(Get-ChildItem "release-assets" -File | ForEach-Object { $_.FullName })
-          if ($assetPaths.Count -ne 3) {
-            throw "Expected exactly three release assets; found $($assetPaths.Count)."
+          if ($assetPaths.Count -ne 4) {
+            throw "Expected exactly four release assets; found $($assetPaths.Count)."
           }
 
           $releaseExists = $false

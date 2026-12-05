@@ -1,68 +1,123 @@
 let mediaStream;
 let mediaRecorder;
+let recordingStream;
+let cropAnimationFrame = 0;
+let cropVideo;
 let recordedChunks = [];
 
-/** Starts a MediaRecorder session for a stream granted by Chrome tabCapture. */
-async function startRecording(streamId) {
-  mediaStream = await navigator.mediaDevices.getUserMedia({
-    audio: false,
-    video: {
-      mandatory: {
-        chromeMediaSource: "tab",
-        chromeMediaSourceId: streamId
-      }
-    }
-  });
-  recordedChunks = [];
-  // Prefer VP9 when available, then fall back to the broadly supported WebM codec.
-  const preferredMimeType = "video/webm;codecs=vp9";
-  const fallbackMimeType = "video/webm;codecs=vp8";
-  const mimeType = MediaRecorder.isTypeSupported(preferredMimeType)
-    ? preferredMimeType
-    : fallbackMimeType;
-  mediaRecorder = new MediaRecorder(mediaStream, { mimeType });
-  mediaRecorder.addEventListener("dataavailable", (event) => {
-    if (event.data.size > 0) recordedChunks.push(event.data);
-  });
-  mediaRecorder.start(1000);
-}
-
-/** Stops the active recording and downloads a local WebM file. */
-async function stopRecording() {
-  if (!mediaRecorder || mediaRecorder.state === "inactive") {
-    throw new Error("There is no active tab recording.");
-  }
-
-  await new Promise((resolve) => {
-    mediaRecorder.addEventListener("stop", resolve, { once: true });
-    mediaRecorder.stop();
-  });
-  mediaStream?.getTracks().forEach((track) => track.stop());
-
-  const blob = new Blob(recordedChunks, { type: "video/webm" });
-  const reader = new FileReader();
-  const dataUrl = await new Promise((resolve, reject) => {
+/** Create a data URL from a Blob without exposing a temporary object URL. */
+function blobToDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
     reader.onload = () => resolve(reader.result);
     reader.onerror = () => reject(reader.error);
     reader.readAsDataURL(blob);
   });
-  const filename = `Charlie-MJ-Captures/Recording-${new Date().toISOString().replaceAll(":", "-")}.webm`;
-  await chrome.downloads.download({ url: dataUrl, filename, saveAs: true });
-  mediaRecorder = undefined;
-  mediaStream = undefined;
+}
+
+/** Crop and caption a screenshot before saving it through Chrome Downloads. */
+async function processCaptureImage({ dataUrl, crop, caption, filename, imageFormat = "png", imageQuality = 90 }) {
+  const bitmap = await createImageBitmap(await (await fetch(dataUrl)).blob());
+  const scale = crop?.devicePixelRatio || 1;
+  const sx = crop ? Math.max(0, Math.round(crop.x * scale)) : 0;
+  const sy = crop ? Math.max(0, Math.round(crop.y * scale)) : 0;
+  const sw = crop ? Math.min(bitmap.width - sx, Math.round(crop.width * scale)) : bitmap.width;
+  const sh = crop ? Math.min(bitmap.height - sy, Math.round(crop.height * scale)) : bitmap.height;
+  if (sw <= 0 || sh <= 0) throw new Error("The selected screenshot area is outside the captured image.");
+  const canvas = document.createElement("canvas");
+  const captionHeight = caption?.trim() ? Math.max(48, Math.round(sw * 0.055)) : 0;
+  canvas.width = sw; canvas.height = sh + captionHeight;
+  const context = canvas.getContext("2d");
+  context.drawImage(bitmap, sx, sy, sw, sh, 0, 0, sw, sh);
+  bitmap.close();
+  if (captionHeight) {
+    context.fillStyle = "rgba(9, 20, 38, .94)";
+    context.fillRect(0, sh, sw, captionHeight);
+    context.fillStyle = "#ffffff";
+    context.font = `600 ${Math.max(16, Math.round(captionHeight * .36))}px Segoe UI, Arial`;
+    context.textBaseline = "middle";
+    context.fillText(caption.trim().slice(0, 120), Math.round(captionHeight * .35), sh + captionHeight / 2, sw - captionHeight * .7);
+  }
+  const mimeType = imageFormat === "jpeg" ? "image/jpeg" : "image/png";
+  const outputBlob = await new Promise((resolve) => canvas.toBlob(resolve, mimeType, Math.max(0.5, Math.min(1, imageQuality / 100))));
+  if (!outputBlob) throw new Error("The screenshot could not be encoded.");
+  const outputName = imageFormat === "jpeg" ? filename.replace(/\.png$/i, ".jpg") : filename;
+  await chrome.downloads.download({ url: await blobToDataUrl(outputBlob), filename: outputName, saveAs: true });
+  return { ok: true };
+}
+
+/** Start recording a user-approved tab or desktop/window stream. */
+async function startRecording(streamId, source, crop = null) {
+  const isDesktop = source === "desktop";
+  mediaStream = await navigator.mediaDevices.getUserMedia({
+    audio: false,
+    video: isDesktop ? {
+      mandatory: { chromeMediaSource: "desktop", chromeMediaSourceId: streamId,
+      maxFrameRate: 30, maxWidth: 3840, maxHeight: 2160 }
+    } : {
+      mandatory: { chromeMediaSource: "tab", chromeMediaSourceId: streamId }
+    }
+  });
   recordedChunks = [];
+  const settings = await chrome.storage.local.get({ recordingQuality: "high", frameRate: "30" });
+  const frameRate = Number(settings.frameRate) || 30;
+  await mediaStream.getVideoTracks()[0]?.applyConstraints({ frameRate }).catch(() => {});
+  recordingStream = mediaStream;
+  if (crop && source === "tab") {
+    cropVideo = document.createElement("video");
+    cropVideo.muted = true;
+    cropVideo.playsInline = true;
+    cropVideo.srcObject = mediaStream;
+    await cropVideo.play();
+    const scale = crop.devicePixelRatio || 1;
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(2, Math.round(crop.width * scale));
+    canvas.height = Math.max(2, Math.round(crop.height * scale));
+    const context = canvas.getContext("2d");
+    const drawFrame = () => {
+      if (!cropVideo || cropVideo.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
+      context.drawImage(cropVideo, Math.round(crop.x * scale), Math.round(crop.y * scale), canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
+      cropAnimationFrame = requestAnimationFrame(drawFrame);
+    };
+    drawFrame();
+    recordingStream = canvas.captureStream(frameRate);
+  }
+  const preferred = "video/webm;codecs=vp9";
+  const fallback = "video/webm;codecs=vp8";
+  const mimeType = MediaRecorder.isTypeSupported(preferred) ? preferred : fallback;
+  const videoBitsPerSecond = settings.recordingQuality === "high" ? 8_000_000 : 3_500_000;
+  mediaRecorder = new MediaRecorder(recordingStream, { mimeType, videoBitsPerSecond });
+  mediaRecorder.addEventListener("dataavailable", (event) => {
+    if (event.data.size) recordedChunks.push(event.data);
+  });
+  mediaRecorder.start(1000);
+}
+
+/** Stop the active recording and save a WebM file locally. */
+async function stopRecording() {
+  if (!mediaRecorder || mediaRecorder.state === "inactive") throw new Error("There is no active recording.");
+  await new Promise((resolve) => {
+    mediaRecorder.addEventListener("stop", resolve, { once: true });
+    mediaRecorder.stop();
+  });
+  if (cropAnimationFrame) cancelAnimationFrame(cropAnimationFrame);
+  recordingStream?.getTracks().forEach((track) => track.stop());
+  if (recordingStream !== mediaStream) mediaStream?.getTracks().forEach((track) => track.stop());
+  if (cropVideo) { cropVideo.pause(); cropVideo.srcObject = null; cropVideo.remove(); }
+  const blob = new Blob(recordedChunks, { type: "video/webm" });
+  const filename = `Charlie-MJ-Captures/Recording-${new Date().toISOString().replaceAll(":", "-")}.webm`;
+  await chrome.downloads.download({ url: await blobToDataUrl(blob), filename, saveAs: true });
+  mediaRecorder = undefined; mediaStream = undefined; recordingStream = undefined; cropVideo = undefined; cropAnimationFrame = 0; recordedChunks = [];
+  return { ok: true };
 }
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-  if (message.type === "OFFSCREEN_START_RECORDING") {
-    startRecording(message.streamId).then(() => sendResponse({ ok: true }))
-      .catch((error) => sendResponse({ error: error.message }));
-    return true;
-  }
-  if (message.type === "OFFSCREEN_STOP_RECORDING") {
-    stopRecording().then(() => sendResponse({ ok: true }))
-      .catch((error) => sendResponse({ error: error.message }));
-    return true;
-  }
-  return false;
+  let operation;
+  if (message.type === "OFFSCREEN_START_RECORDING") operation = startRecording(message.streamId, message.source, message.crop || null);
+  else if (message.type === "OFFSCREEN_STOP_RECORDING") operation = stopRecording();
+  else if (message.type === "OFFSCREEN_PROCESS_IMAGE") operation = processCaptureImage(message);
+  else return false;
+  operation.then((result) => sendResponse(result || { ok: true }))
+    .catch((error) => sendResponse({ ok: false, error: error.message }));
+  return true;
 });

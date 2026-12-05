@@ -52,3 +52,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .danger { background: #87394a; }
 #status { min-height: 34px; color: #9fc7ed; font-size: 12px; }
 footer { border-top: 1px solid #263650; padding-top: 12px; color: #8094b0; font-size: 11px; }
+
+input[type="text"] { width:100%; border:1px solid #31435f; border-radius:8px; padding:9px; color:#f4f7fc; background:#111d30; font:inherit; font-size:12px; margin-bottom:8px; }
+.icon-button { width:36px; height:36px; margin:0 0 0 auto; padding:0; background:#263650; font-size:18px; }
+.brand { flex:1; }

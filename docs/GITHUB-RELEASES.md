@@ -1,6 +1,6 @@
 # GitHub Actions builds and releases
 
-The workflow at `.github/workflows/build-windows-and-chrome.yml` builds the Windows application and Chrome extension, validates the extension, runs .NET tests, and uploads the three distributable packages.
+The workflow at `.github/workflows/build-windows-and-chrome.yml` builds the Windows application and Chrome extension, validates the extension, runs .NET tests, and uploads the four distributable packages.
 
 ## What happens for each event
 
@@ -26,7 +26,7 @@ git tag v1.0.0
 git push origin v1.0.0
 ```
 
-The tag workflow publishes the installer, portable Windows executable, and Chrome extension ZIP as assets on the `v1.0.0` GitHub Release.
+The tag workflow publishes the Windows installer, portable executable, complete portable package ZIP (including FFmpeg), and Chrome extension ZIP as assets on the `v1.0.0` GitHub Release.
 
 ## Required repository setting
 

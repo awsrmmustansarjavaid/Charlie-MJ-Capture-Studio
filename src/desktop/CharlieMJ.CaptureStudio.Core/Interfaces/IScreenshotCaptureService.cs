@@ -1,4 +1,5 @@
 using CharlieMJ.CaptureStudio.Core.Models;
+using System.Drawing;
 
 namespace CharlieMJ.CaptureStudio.Core.Interfaces;
 
@@ -14,5 +15,13 @@ public interface IScreenshotCaptureService
     /// <param name="cancellationToken">Token used to cancel the operation.</param>
     Task<CaptureResult> CaptureVirtualDesktopAsync(
         string destinationDirectory,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        string filenamePrefix = "Capture");
+
+    /// <summary>Captures a selected screen rectangle and saves it as PNG.</summary>
+    Task<CaptureResult> CaptureRegionAsync(
+        Rectangle region,
+        string destinationDirectory,
+        CancellationToken cancellationToken = default,
+        string filenamePrefix = "Selected_Area");
 }

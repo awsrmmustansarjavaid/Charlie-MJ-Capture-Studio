@@ -20,6 +20,7 @@ public partial class App : System.Windows.Application
             .ConfigureServices(services =>
             {
                 services.AddSingleton<IScreenshotCaptureService, GdiScreenshotCaptureService>();
+                services.AddSingleton<IScreenRecordingService, FfmpegScreenRecordingService>();
                 services.AddSingleton<ICaptureWorkflow, CaptureWorkflow>();
                 services.AddSingleton<MainWindow>();
             })
