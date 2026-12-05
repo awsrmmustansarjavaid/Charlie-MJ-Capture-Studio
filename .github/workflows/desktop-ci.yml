@@ -46,6 +46,83 @@ jobs:
           node --check src/extension/chrome/history.js
           node --check src/extension/chrome/selection.js
 
+      # FFmpeg is downloaded from GitHub Releases first (not gyan.dev, which
+      # previously returned HTTP 503). The cache avoids downloading it on every run.
+      - name: Restore FFmpeg cache
+        id: ffmpeg-cache
+        uses: actions/cache@v4
+        with:
+          path: tools/ffmpeg/bin
+          key: ffmpeg-win64-gpl-v1
+
+      - name: Install and validate FFmpeg
+        if: steps.ffmpeg-cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $destination = Join-Path $PWD "tools/ffmpeg/bin"
+          New-Item -ItemType Directory -Force -Path $destination | Out-Null
+          $archive = Join-Path $env:RUNNER_TEMP "ffmpeg-win64.zip"
+          $extract = Join-Path $env:RUNNER_TEMP "ffmpeg-extract"
+
+          function Get-ArchiveWithRetry([string]$Uri, [string]$OutFile) {
+            for ($attempt = 1; $attempt -le 3; $attempt++) {
+              try {
+                Write-Host "Downloading $Uri (attempt $attempt of 3)"
+                Invoke-WebRequest -Uri $Uri -OutFile $OutFile -MaximumRedirection 10 -TimeoutSec 180
+                if ((Get-Item $OutFile).Length -lt 1MB) {
+                  throw "Downloaded archive is unexpectedly small."
+                }
+                return $true
+              }
+              catch {
+                Write-Warning "Download attempt $attempt failed: $($_.Exception.Message)"
+                Remove-Item $OutFile -Force -ErrorAction SilentlyContinue
+                if ($attempt -lt 3) { Start-Sleep -Seconds ([math]::Pow(2, $attempt)) }
+              }
+            }
+            return $false
+          }
+
+          # BtbN publishes Windows FFmpeg builds as GitHub release assets.
+          # gyan.dev is retained only as a secondary fallback.
+          $sources = @(
+            "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip",
+            "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip"
+          )
+          $downloaded = $false
+          foreach ($source in $sources) {
+            if (Get-ArchiveWithRetry -Uri $source -OutFile $archive) {
+              $downloaded = $true
+              break
+            }
+            Write-Warning "Source unavailable; trying the next FFmpeg source."
+          }
+          if (-not $downloaded) {
+            throw "Could not download FFmpeg from either GitHub Releases or gyan.dev after retries."
+          }
+
+          if (Test-Path $extract) { Remove-Item $extract -Recurse -Force }
+          Expand-Archive -Path $archive -DestinationPath $extract -Force
+          $ffmpeg = Get-ChildItem -Path $extract -Filter "ffmpeg.exe" -File -Recurse | Select-Object -First 1
+          $ffprobe = Get-ChildItem -Path $extract -Filter "ffprobe.exe" -File -Recurse | Select-Object -First 1
+          if (-not $ffmpeg -or -not $ffprobe) {
+            throw "The downloaded archive did not contain both ffmpeg.exe and ffprobe.exe."
+          }
+          Copy-Item $ffmpeg.FullName -Destination $destination -Force
+          Copy-Item $ffprobe.FullName -Destination $destination -Force
+          & (Join-Path $destination "ffmpeg.exe") -version | Select-Object -First 1
+          if ($LASTEXITCODE -ne 0) { throw "FFmpeg validation failed." }
+
+      - name: Validate cached FFmpeg tools
+        shell: pwsh
+        run: |
+          foreach ($tool in @("tools/ffmpeg/bin/ffmpeg.exe", "tools/ffmpeg/bin/ffprobe.exe")) {
+            if (-not (Test-Path $tool)) { throw "Required FFmpeg tool is missing: $tool" }
+          }
+          & "tools/ffmpeg/bin/ffmpeg.exe" -version | Select-Object -First 1
+          if ($LASTEXITCODE -ne 0) { throw "Cached FFmpeg executable failed validation." }
+
       - name: Restore NuGet dependencies
         run: dotnet restore CharlieMJ.CaptureStudio.sln
 
@@ -69,6 +146,11 @@ jobs:
           if (-not (Test-Path "publish/win-x64/CharlieMJ.CaptureStudio.App.exe")) {
             throw "Published application EXE was not produced."
           }
+          # Ship FFmpeg beside the application so video features can use it
+          # without requiring users to install a separate system dependency.
+          New-Item -ItemType Directory -Force -Path "publish/win-x64/ffmpeg" | Out-Null
+          Copy-Item "tools/ffmpeg/bin/ffmpeg.exe" "publish/win-x64/ffmpeg/ffmpeg.exe" -Force
+          Copy-Item "tools/ffmpeg/bin/ffprobe.exe" "publish/win-x64/ffmpeg/ffprobe.exe" -Force
 
       - name: Build Chrome extension ZIP
         shell: pwsh
@@ -92,6 +174,7 @@ jobs:
         shell: pwsh
         run: |
           Copy-Item "publish/win-x64/CharlieMJ.CaptureStudio.App.exe" "dist/CharlieMJ-CaptureStudio-Portable.exe" -Force
+          Compress-Archive -Path "publish/win-x64/*" -DestinationPath "dist/CharlieMJ-CaptureStudio-Portable-Bundle.zip" -Force
           if (-not (Test-Path "dist/CharlieMJ-CaptureStudio-Setup.exe")) {
             throw "Windows installer was not produced."
           }
@@ -103,6 +186,7 @@ jobs:
           path: |
             dist/CharlieMJ-CaptureStudio-Setup.exe
             dist/CharlieMJ-CaptureStudio-Portable.exe
+            dist/CharlieMJ-CaptureStudio-Portable-Bundle.zip
             dist/Charlie-MJ-Capture-Studio-Chrome-Extension.zip
           if-no-files-found: error
           retention-days: 30
