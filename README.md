@@ -155,3 +155,13 @@ The repository has one workflow at `.github/workflows/desktop-ci.yml`. A success
 - `Charlie-MJ-Capture-Studio-Chrome-Extension.zip` — Chrome extension.
 
 The WPF application currently provides screenshot capture and its settings/history. Screen/window recording, full-page browser video recording, image annotation/editor, and PDF editing/export are not implemented in this release. They should not be treated as available until separately implemented and tested.
+
+## Capture mode behavior
+
+The Chrome extension provides three screenshot modes:
+
+- **Visible** captures the current browser viewport.
+- **Entire page** scrolls through the page and stitches overlapping viewport screenshots into one full-page image.
+- **Custom** lets you drag-select a rectangle on the current viewport. The selected horizontal region is then captured from the selection's top edge down to the bottom of the webpage, with automatic scrolling and stitching. This also works when the source page was already scrolled before opening the selector.
+
+The extension restores the source page's original scroll position after a successful or failed scrolling capture. Some restricted Chrome pages (including `chrome://` pages and the Chrome Web Store) cannot be captured by extensions. Very large pages can exceed browser canvas limits.
