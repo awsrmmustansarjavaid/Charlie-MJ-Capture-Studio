@@ -1,9 +1,11 @@
 {
   "manifest_version": 3,
   "name": "Charlie MJ Capture Studio",
-  "description": "Capture browser tabs locally with Charlie MJ Capture Studio.",
-  "version": "0.1.0",
-  "permissions": ["activeTab", "downloads", "storage"],
+  "description": "Local-first browser screenshots and tab recording. No OCR or text extraction.",
+  "version": "1.0.0",
+  "minimum_chrome_version": "116",
+  "permissions": ["activeTab", "downloads", "storage", "tabs", "scripting", "tabCapture", "offscreen"],
+  "background": { "service_worker": "background.js", "type": "module" },
   "action": {
     "default_title": "Charlie MJ Capture Studio",
     "default_popup": "popup.html"
