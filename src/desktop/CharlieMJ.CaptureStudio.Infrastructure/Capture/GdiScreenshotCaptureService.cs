@@ -7,17 +7,20 @@ namespace CharlieMJ.CaptureStudio.Infrastructure.Capture;
 /// <summary>Windows GDI screenshot implementation for primary, virtual and selected regions.</summary>
 public sealed class GdiScreenshotCaptureService : IScreenshotCaptureService
 {
+    /// <inheritdoc />
     public Task<CaptureResult> CaptureVirtualDesktopAsync(string destinationDirectory, CancellationToken cancellationToken = default)
     {
         int left=NativeMethods.GetSystemMetrics(76), top=NativeMethods.GetSystemMetrics(77);
         int width=NativeMethods.GetSystemMetrics(78), height=NativeMethods.GetSystemMetrics(79);
         return CaptureAsync(new Rectangle(left,top,width,height),destinationDirectory,cancellationToken);
     }
+    /// <inheritdoc />
     public Task<CaptureResult> CapturePrimaryScreenAsync(string destinationDirectory, CancellationToken cancellationToken = default)
     {
         int width=NativeMethods.GetSystemMetrics(0), height=NativeMethods.GetSystemMetrics(1);
         return CaptureAsync(new Rectangle(0,0,width,height),destinationDirectory,cancellationToken);
     }
+    /// <inheritdoc />
     public Task<CaptureResult> CaptureRegionAsync(Rectangle region,string destinationDirectory,CancellationToken cancellationToken=default)
     {
         if(region.Width<2||region.Height<2) throw new ArgumentException("Select a region at least 2 × 2 pixels.",nameof(region));

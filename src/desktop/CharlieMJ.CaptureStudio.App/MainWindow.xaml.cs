@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
+using Path = System.IO.Path;
 using DrawingRectangle = System.Drawing.Rectangle;
 using CharlieMJ.CaptureStudio.Core.Interfaces;
 using Microsoft.Extensions.Logging;
