@@ -13,6 +13,7 @@ public interface IScreenshotCaptureService
     /// </summary>
     /// <param name="destinationDirectory">Directory in which the PNG is created.</param>
     /// <param name="cancellationToken">Token used to cancel the operation.</param>
+    /// <param name="filenamePrefix">Prefix used for the generated image filename.</param>
     Task<CaptureResult> CaptureVirtualDesktopAsync(
         string destinationDirectory,
         CancellationToken cancellationToken = default,

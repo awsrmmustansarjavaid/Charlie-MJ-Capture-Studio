@@ -13,8 +13,17 @@ public sealed class FfmpegScreenRecordingService : IScreenRecordingService, IDis
     private Process? _process;
     private string? _outputPath;
 
+    /// <summary>Gets whether an FFmpeg recording process is currently active.</summary>
     public bool IsRecording => _process is { HasExited: false };
 
+    /// <summary>Starts recording the specified desktop rectangle to an MP4 file.</summary>
+    /// <param name="region">Desktop rectangle to record.</param>
+    /// <param name="framesPerSecond">Requested recording frame rate.</param>
+    /// <param name="quality">Recording quality preset, such as high or standard.</param>
+    /// <param name="outputDirectory">Directory in which the recording is saved.</param>
+    /// <param name="filenamePrefix">Prefix used for the generated filename.</param>
+    /// <param name="cancellationToken">Token used to cancel startup.</param>
+    /// <returns>The full path of the recording file.</returns>
     public async Task<string> StartAsync(
         System.Drawing.Rectangle region,
         int framesPerSecond,
@@ -78,6 +87,9 @@ public sealed class FfmpegScreenRecordingService : IScreenRecordingService, IDis
         finally { _gate.Release(); }
     }
 
+    /// <summary>Stops the active recording and returns the completed MP4 file path.</summary>
+    /// <param name="cancellationToken">Token used to cancel the stop operation.</param>
+    /// <returns>The full path of the completed recording.</returns>
     public async Task<string> StopAsync(CancellationToken cancellationToken = default)
     {
         await _gate.WaitAsync(cancellationToken);
@@ -108,6 +120,7 @@ public sealed class FfmpegScreenRecordingService : IScreenRecordingService, IDis
         finally { _gate.Release(); }
     }
 
+    /// <summary>Stops any active FFmpeg process and releases its resources.</summary>
     public void Dispose()
     {
         if (_process is { HasExited: false })
