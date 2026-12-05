@@ -2,12 +2,16 @@ name: Build Windows application and Chrome extension
 
 on:
   push:
-    branches: [main]
-    tags: ["v*"]
+    branches:
+      - main
+    tags:
+      - 'v*'
   pull_request:
-    branches: [main]
+    branches:
+      - main
   workflow_dispatch:
 
+# Keep the default token read-only. The release job receives write access separately.
 permissions:
   contents: read
 
@@ -19,21 +23,22 @@ jobs:
   build-and-package:
     name: Validate, test and package all deliverables
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
 
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up .NET SDK
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
 
       - name: Set up Node.js for extension validation
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
+          package-manager-cache: false
 
       - name: Validate Chrome extension manifest and JavaScript
         shell: pwsh
@@ -96,8 +101,21 @@ jobs:
             throw "Windows installer was not produced."
           }
 
+      - name: Verify all release files exist
+        shell: pwsh
+        run: |
+          $requiredFiles = @(
+            "dist/CharlieMJ-CaptureStudio-Setup.exe",
+            "dist/CharlieMJ-CaptureStudio-Portable.exe",
+            "dist/Charlie-MJ-Capture-Studio-Chrome-Extension.zip"
+          )
+          foreach ($file in $requiredFiles) {
+            if (-not (Test-Path $file)) { throw "Required package is missing: $file" }
+            if ((Get-Item $file).Length -le 0) { throw "Required package is empty: $file" }
+          }
+
       - name: Upload distributable packages
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Charlie-MJ-Capture-Studio-Windows-and-Chrome
           path: |
@@ -109,20 +127,104 @@ jobs:
 
   publish-release:
     name: Publish GitHub release assets
-    if: startsWith(github.ref, 'refs/tags/v')
+    # Run this job after every successful build. Pull requests run the job too,
+    # but do not publish releases because they are untrusted validation events.
     needs: build-and-package
+    if: ${{ needs.build-and-package.result == 'success' }}
     runs-on: windows-latest
+    timeout-minutes: 10
     permissions:
       contents: write
+
     steps:
       - name: Download packaged deliverables
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: Charlie-MJ-Capture-Studio-Windows-and-Chrome
           path: release-assets
 
-      - name: Publish release
-        uses: softprops/action-gh-release@v2
-        with:
-          generate_release_notes: true
-          files: release-assets/*
+      - name: Verify downloaded release assets
+        shell: pwsh
+        run: |
+          $requiredFiles = @(
+            "release-assets/CharlieMJ-CaptureStudio-Setup.exe",
+            "release-assets/CharlieMJ-CaptureStudio-Portable.exe",
+            "release-assets/Charlie-MJ-Capture-Studio-Chrome-Extension.zip"
+          )
+          foreach ($file in $requiredFiles) {
+            if (-not (Test-Path $file)) { throw "Release asset is missing: $file" }
+            if ((Get-Item $file).Length -le 0) { throw "Release asset is empty: $file" }
+          }
+
+      - name: Prepare release metadata
+        if: ${{ github.event_name != 'pull_request' }}
+        id: release
+        shell: pwsh
+        run: |
+          if ("${{ github.ref }}" -like "refs/tags/v*") {
+            $tag = "${{ github.ref_name }}"
+            $title = "Charlie MJ Capture Studio $tag"
+            $prerelease = "false"
+          }
+          else {
+            # Every successful main/manual build gets its own traceable prerelease.
+            $tag = "nightly-${{ github.run_number }}-${{ github.run_attempt }}"
+            $title = "Charlie MJ Capture Studio Nightly #${{ github.run_number }}"
+            $prerelease = "true"
+          }
+
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "title=$title" >> $env:GITHUB_OUTPUT
+          "prerelease=$prerelease" >> $env:GITHUB_OUTPUT
+
+      - name: Publish or update GitHub release
+        if: ${{ github.event_name != 'pull_request' }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+          RELEASE_TITLE: ${{ steps.release.outputs.title }}
+          RELEASE_PRERELEASE: ${{ steps.release.outputs.prerelease }}
+        run: |
+          gh --version
+          gh auth status
+
+          $assetPaths = @(Get-ChildItem "release-assets" -File | ForEach-Object { $_.FullName })
+          if ($assetPaths.Count -ne 3) {
+            throw "Expected exactly three release assets; found $($assetPaths.Count)."
+          }
+
+          $releaseExists = $false
+          gh release view $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -eq 0) { $releaseExists = $true }
+
+          if ($releaseExists) {
+            Write-Host "Release $env:RELEASE_TAG already exists; replacing its build assets."
+            gh release upload $env:RELEASE_TAG @assetPaths `
+              --repo $env:GITHUB_REPOSITORY --clobber
+          }
+          else {
+            $arguments = @(
+              "release", "create", $env:RELEASE_TAG
+            ) + $assetPaths + @(
+              "--repo", $env:GITHUB_REPOSITORY,
+              "--title", $env:RELEASE_TITLE,
+              "--generate-notes",
+              "--target", $env:GITHUB_SHA
+            )
+
+            if ($env:RELEASE_PRERELEASE -eq "true") {
+              $arguments += "--prerelease"
+            }
+
+            gh @arguments
+          }
+
+          if ($LASTEXITCODE -ne 0) { throw "GitHub Release publishing failed." }
+
+      - name: Explain pull request publishing behavior
+        if: ${{ github.event_name == 'pull_request' }}
+        shell: pwsh
+        run: |
+          Write-Host "Build artifacts were validated and uploaded successfully."
+          Write-Host "A GitHub Release is intentionally not created from pull requests."

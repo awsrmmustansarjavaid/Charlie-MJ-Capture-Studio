@@ -97,7 +97,7 @@ It validates the extension, checks JavaScript syntax, restores/builds/tests the 
 - `CharlieMJ-CaptureStudio-Portable.exe` — self-contained Windows x64 executable.
 - `Charlie-MJ-Capture-Studio-Chrome-Extension.zip` — unpacked-install Chrome extension archive.
 
-To download build outputs, open **GitHub → Actions → latest successful workflow run → Artifacts**. Pushing a version tag such as `v1.0.0` also publishes the three files as GitHub Release assets.
+To download build outputs, open **GitHub → Actions → latest successful workflow run → Artifacts**. Every successful push to `main` publishes a uniquely tagged nightly prerelease; pushing a version tag such as `v1.0.0` publishes a stable GitHub Release. Pull requests build and upload artifacts but do not publish releases. See [docs/GITHUB-RELEASES.md](docs/GITHUB-RELEASES.md) for details.
 
 ## Native Messaging
 
