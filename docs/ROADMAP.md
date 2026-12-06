@@ -9,8 +9,8 @@ This roadmap distinguishes implemented code from planned functionality.
 | Full virtual desktop screenshot | Initial implementation |
 | Chrome visible-tab screenshot | Implemented |
 | Native Messaging protocol reader | Initial foundation; no desktop command routing |
-| Full-page webpage stitching | Planned |
-| Region/window screenshot UI | Planned |
+| Full-page webpage stitching (Chrome) | Implemented and tested |
+| Region screenshot with scrolling (Chrome) | Implemented and tested; Windows app region UI separate |
 | Desktop recording | Planned |
 | Chrome recording | Planned |
 | Audio and webcam | Planned |

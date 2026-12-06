@@ -66,7 +66,7 @@ dotnet run --project .\src\desktop\CharlieMJ.CaptureStudio.App\CharlieMJ.Capture
 4. Choose `src/extension/chrome`.
 5. Pin the extension to the toolbar.
 
-The current extension supports visible-tab screenshots. Full-page stitching and desktop-to-extension handoff are tracked in the roadmap.
+The extension supports Visible, Entire page (auto-scroll + stitch) and Custom region (with scrolling). Desktop-to-extension handoff is tracked in the roadmap.
 
 ## Native Messaging
 
@@ -124,7 +124,7 @@ Run `CharlieMJ-CaptureStudio-Setup.exe` and follow the setup wizard. The portabl
 3. Enable **Developer mode**.
 4. Select **Load unpacked** and choose the extracted folder containing `manifest.json`.
 
-The extension currently supports visible-tab PNG screenshots. Screen recording, full-page stitching, native messaging handoff, and the planned editing/PDF features are not implemented in this initial build. The desktop app currently provides full virtual-desktop screenshots; it is not yet a complete screen recorder or image/video/PDF editor.
+- [x] Full-page stitching, Custom region with scrolling (Chrome extension v1.1.0, tested).
 
 
 ## Current working capture features (v1.0)
