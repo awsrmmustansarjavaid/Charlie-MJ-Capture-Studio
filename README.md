@@ -129,3 +129,7 @@ This project uses the MIT License. Review third-party dependency licenses before
 See [docs/USER-GUIDE.md](docs/USER-GUIDE.md) for Chrome installation, custom-area capture, captions, recording and Windows settings.
 
 The Windows installer and complete portable ZIP include FFmpeg for MP4 recording. FFmpeg is a third-party component and is distributed under its own license; see the bundled `FFMPEG-NOTICE.txt` and the FFmpeg project website.
+
+## Capture reliability update (1.1.1)
+
+This update fixes custom-area selection in both the Chrome extension and Windows desktop app, corrects browser-zoom/display-scaling crop coordinates, and improves full-page scrolling/stitching. See [Capture troubleshooting](docs/CAPTURE-TROUBLESHOOTING.md) for usage notes and known browser limitations.

@@ -17,44 +17,99 @@ async function ensureOffscreenDocument() {
   }
 }
 
-/** Show a drag-to-select overlay in the active webpage and return viewport coordinates. */
+/**
+ * Show a page-level drag selector and return CSS-pixel viewport coordinates.
+ * Pointer events work with mouse, pen and touch, and the original page scroll
+ * style is restored on both completion and cancellation.
+ */
 async function selectPageArea(tabId) {
   const [{ result }] = await chrome.scripting.executeScript({
     target: { tabId },
     func: () => new Promise((resolve) => {
-      if (document.getElementById("cmj-area-selector")) return resolve(null);
+      const existing = document.getElementById("cmj-area-selector");
+      if (existing) existing.remove();
+
+      const root = document.documentElement;
+      const previousOverflow = root.style.overflow;
       const overlay = document.createElement("div");
       overlay.id = "cmj-area-selector";
       Object.assign(overlay.style, {
-        position: "fixed", inset: "0", zIndex: "2147483647", cursor: "crosshair",
-        background: "rgba(8, 18, 35, .22)", userSelect: "none"
+        position: "fixed", inset: "0", width: "100vw", height: "100vh",
+        zIndex: "2147483647", cursor: "crosshair", touchAction: "none",
+        pointerEvents: "auto", userSelect: "none", boxSizing: "border-box",
+        background: "rgba(8, 18, 35, .28)"
       });
+      root.style.overflow = "hidden";
+
       const hint = document.createElement("div");
       hint.textContent = "Drag to select capture area · Esc to cancel";
-      Object.assign(hint.style, { position: "absolute", top: "18px", left: "50%", transform: "translateX(-50%)", background: "#10223d", color: "white", padding: "10px 14px", borderRadius: "8px", font: "13px Segoe UI, sans-serif", boxShadow: "0 4px 18px #0008" });
+      Object.assign(hint.style, {
+        position: "absolute", top: "18px", left: "50%", transform: "translateX(-50%)",
+        zIndex: "1", pointerEvents: "none", whiteSpace: "nowrap",
+        background: "#10223d", color: "white", padding: "10px 14px",
+        borderRadius: "8px", font: "13px Segoe UI, sans-serif", boxShadow: "0 4px 18px #0008"
+      });
       const selection = document.createElement("div");
-      Object.assign(selection.style, { position: "absolute", border: "2px solid #22b9ff", background: "rgba(34,185,255,.15)", display: "none" });
-      overlay.append(hint, selection); document.documentElement.appendChild(overlay);
-      let startX = 0, startY = 0, dragging = false;
-      const cleanup = (value) => { window.removeEventListener("keydown", onKey, true); overlay.remove(); resolve(value); };
-      const onKey = (event) => { if (event.key === "Escape") cleanup(null); };
+      Object.assign(selection.style, {
+        position: "absolute", border: "2px solid #22b9ff",
+        background: "rgba(34,185,255,.18)", display: "none",
+        boxSizing: "border-box", pointerEvents: "none"
+      });
+      overlay.append(hint, selection);
+      root.appendChild(overlay);
+
+      let startX = 0, startY = 0, pointerId = null;
+      const cleanup = (value) => {
+        window.removeEventListener("keydown", onKey, true);
+        root.style.overflow = previousOverflow;
+        overlay.remove();
+        resolve(value);
+      };
+      const onKey = (event) => {
+        if (event.key === "Escape") {
+          event.preventDefault(); event.stopPropagation(); cleanup(null);
+        }
+      };
       window.addEventListener("keydown", onKey, true);
-      overlay.addEventListener("mousedown", (event) => {
-        if (event.target === hint) return;
-        dragging = true; startX = event.clientX; startY = event.clientY;
+
+      overlay.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0 || event.target === hint) return;
+        event.preventDefault(); event.stopPropagation();
+        pointerId = event.pointerId;
+        startX = event.clientX; startY = event.clientY;
         selection.style.display = "block";
+        overlay.setPointerCapture(pointerId);
+        selection.style.left = `${startX}px`;
+        selection.style.top = `${startY}px`;
+        selection.style.width = "1px";
+        selection.style.height = "1px";
       });
-      overlay.addEventListener("mousemove", (event) => {
-        if (!dragging) return;
-        const left = Math.min(startX, event.clientX), top = Math.min(startY, event.clientY);
-        Object.assign(selection.style, { left: `${left}px`, top: `${top}px`, width: `${Math.abs(event.clientX-startX)}px`, height: `${Math.abs(event.clientY-startY)}px` });
+      overlay.addEventListener("pointermove", (event) => {
+        if (pointerId === null || event.pointerId !== pointerId) return;
+        event.preventDefault();
+        const left = Math.min(startX, event.clientX);
+        const top = Math.min(startY, event.clientY);
+        Object.assign(selection.style, {
+          left: `${left}px`, top: `${top}px`,
+          width: `${Math.abs(event.clientX - startX)}px`,
+          height: `${Math.abs(event.clientY - startY)}px`
+        });
       });
-      overlay.addEventListener("mouseup", (event) => {
-        if (!dragging) return; dragging = false;
-        const left = Math.min(startX, event.clientX), top = Math.min(startY, event.clientY);
-        const width = Math.abs(event.clientX-startX), height = Math.abs(event.clientY-startY);
-        cleanup(width > 4 && height > 4 ? { x: left, y: top, width, height, devicePixelRatio: window.devicePixelRatio || 1 } : null);
+      overlay.addEventListener("pointerup", (event) => {
+        if (pointerId === null || event.pointerId !== pointerId) return;
+        event.preventDefault();
+        const left = Math.max(0, Math.min(startX, event.clientX));
+        const top = Math.max(0, Math.min(startY, event.clientY));
+        const right = Math.min(window.innerWidth, Math.max(startX, event.clientX));
+        const bottom = Math.min(window.innerHeight, Math.max(startY, event.clientY));
+        const width = right - left, height = bottom - top;
+        pointerId = null;
+        cleanup(width >= 4 && height >= 4 ? {
+          x: left, y: top, width, height,
+          viewportWidth: window.innerWidth, viewportHeight: window.innerHeight
+        } : null);
       });
+      overlay.addEventListener("pointercancel", () => { pointerId = null; cleanup(null); }, { once: true });
     })
   });
   return result;
@@ -72,7 +127,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       const preferences = await chrome.storage.local.get({ captureCaption: "", filenamePrefix: "Charlie-MJ-Captures", imageFormat: "png", imageQuality: 90 });
       const extension = preferences.imageFormat === "jpeg" ? "jpg" : "png";
       const response = await chrome.runtime.sendMessage({
-        type: "PROCESS_CAPTURE_IMAGE", dataUrl: image, crop: area,
+        type: "OFFSCREEN_PROCESS_IMAGE", dataUrl: image, crop: area,
         caption: preferences.captureCaption,
         imageFormat: preferences.imageFormat, imageQuality: Number(preferences.imageQuality),
         filename: `${preferences.filenamePrefix}/Selected-Area-${new Date().toISOString().replaceAll(":", "-")}.${extension}`

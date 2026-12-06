@@ -24,10 +24,17 @@ public partial class RegionSelectionWindow : Window
         Height = SystemParameters.VirtualScreenHeight;
         SelectionCanvas.Width = Width;
         SelectionCanvas.Height = Height;
+        Loaded += (_, _) =>
+        {
+            Activate();
+            Focus();
+            Keyboard.Focus(this);
+        };
     }
 
     private void Window_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
+        Focus();
         _startPoint = e.GetPosition(SelectionCanvas);
         _isSelecting = true;
         SelectionRectangle.Visibility = Visibility.Visible;
@@ -71,7 +78,9 @@ public partial class RegionSelectionWindow : Window
     {
         if (e.Key == Key.Escape)
         {
+            e.Handled = true;
             SelectedRegion = null;
+            if (IsMouseCaptured) ReleaseMouseCapture();
             DialogResult = false;
         }
     }

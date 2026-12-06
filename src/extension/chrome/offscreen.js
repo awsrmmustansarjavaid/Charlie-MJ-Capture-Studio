@@ -18,12 +18,21 @@ function blobToDataUrl(blob) {
 /** Crop and caption a screenshot before saving it through Chrome Downloads. */
 async function processCaptureImage({ dataUrl, crop, caption, filename, imageFormat = "png", imageQuality = 90 }) {
   const bitmap = await createImageBitmap(await (await fetch(dataUrl)).blob());
-  const scale = crop?.devicePixelRatio || 1;
-  const sx = crop ? Math.max(0, Math.round(crop.x * scale)) : 0;
-  const sy = crop ? Math.max(0, Math.round(crop.y * scale)) : 0;
-  const sw = crop ? Math.min(bitmap.width - sx, Math.round(crop.width * scale)) : bitmap.width;
-  const sh = crop ? Math.min(bitmap.height - sy, Math.round(crop.height * scale)) : bitmap.height;
-  if (sw <= 0 || sh <= 0) throw new Error("The selected screenshot area is outside the captured image.");
+  // Chrome screenshots are rasterized at the effective browser scale, which
+  // can differ from devicePixelRatio when browser zoom or Windows scaling is used.
+  // Derive independent X/Y scale factors from the actual captured bitmap.
+  const scaleX = crop?.viewportWidth ? bitmap.width / crop.viewportWidth : (crop?.devicePixelRatio || 1);
+  const scaleY = crop?.viewportHeight ? bitmap.height / crop.viewportHeight : (crop?.devicePixelRatio || 1);
+  const sx = crop ? Math.max(0, Math.round(crop.x * scaleX)) : 0;
+  const sy = crop ? Math.max(0, Math.round(crop.y * scaleY)) : 0;
+  const requestedWidth = crop ? Math.round(crop.width * scaleX) : bitmap.width;
+  const requestedHeight = crop ? Math.round(crop.height * scaleY) : bitmap.height;
+  const sw = crop ? Math.min(bitmap.width - sx, requestedWidth) : bitmap.width;
+  const sh = crop ? Math.min(bitmap.height - sy, requestedHeight) : bitmap.height;
+  if (sw <= 0 || sh <= 0 || sx >= bitmap.width || sy >= bitmap.height) {
+    bitmap.close();
+    throw new Error("The selected area is outside the captured viewport. Please select it again.");
+  }
   const canvas = document.createElement("canvas");
   const captionHeight = caption?.trim() ? Math.max(48, Math.round(sw * 0.055)) : 0;
   canvas.width = sw; canvas.height = sh + captionHeight;

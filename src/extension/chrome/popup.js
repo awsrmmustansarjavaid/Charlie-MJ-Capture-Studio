@@ -70,36 +70,79 @@ async function captureFullPage(tabId) {
   const [{ result: page }] = await chrome.scripting.executeScript({
     target: { tabId },
     func: () => ({
-      width: Math.max(document.documentElement.scrollWidth, document.body?.scrollWidth ?? 0),
-      height: Math.max(document.documentElement.scrollHeight, document.body?.scrollHeight ?? 0),
-      viewportWidth: window.innerWidth, viewportHeight: window.innerHeight,
-      scrollX: window.scrollX, scrollY: window.scrollY,
+      width: Math.max(document.documentElement.scrollWidth, document.body?.scrollWidth ?? 0, window.innerWidth),
+      height: Math.max(document.documentElement.scrollHeight, document.body?.scrollHeight ?? 0, window.innerHeight),
+      viewportWidth: window.innerWidth,
+      viewportHeight: window.innerHeight,
+      scrollX: window.scrollX,
+      scrollY: window.scrollY,
       devicePixelRatio: window.devicePixelRatio || 1
     })
   });
-  const tab = await chrome.tabs.get(tabId);
-  const scale = Math.max(1, Math.min(2, page.devicePixelRatio));
-  const canvas = new OffscreenCanvas(Math.ceil(page.width * scale), Math.ceil(page.height * scale));
+  if (!page?.width || !page?.height || !page.viewportWidth || !page.viewportHeight) {
+    throw new Error("The webpage dimensions could not be determined.");
+  }
+
+  const positions = (total, viewport) => {
+    const maximum = Math.max(0, total - viewport);
+    const values = [];
+    for (let offset = 0; offset < maximum; offset += viewport) values.push(offset);
+    if (!values.length || values[values.length - 1] !== maximum) values.push(maximum);
+    return [...new Set(values)];
+  };
+  const xPositions = positions(page.width, page.viewportWidth);
+  const yPositions = positions(page.height, page.viewportHeight);
+
+  // Bound output dimensions to avoid browser canvas allocation failures on
+  // very long pages while retaining the highest practical resolution.
+  const pixelBudget = 80_000_000;
+  const maxDimension = 30_000;
+  const scale = Math.min(
+    1.5,
+    Math.max(1, Math.min(2, page.devicePixelRatio)),
+    Math.sqrt(pixelBudget / (page.width * page.height)),
+    maxDimension / page.width,
+    maxDimension / page.height
+  );
+  if (!Number.isFinite(scale) || scale < 0.1) {
+    throw new Error("This webpage is too large to capture as one image. Try capturing smaller sections.");
+  }
+  const canvas = new OffscreenCanvas(Math.max(1, Math.ceil(page.width * scale)), Math.max(1, Math.ceil(page.height * scale)));
   const context = canvas.getContext("2d", { alpha: false });
+  if (!context) throw new Error("The browser could not allocate the full-page image canvas.");
+
+  const tab = await chrome.tabs.get(tabId);
   try {
-    for (let y = 0; y < page.height; y += page.viewportHeight) {
-      for (let x = 0; x < page.width; x += page.viewportWidth) {
-        await chrome.scripting.executeScript({ target: { tabId }, args: [x, y],
-          func: (scrollX, scrollY) => window.scrollTo(scrollX, scrollY) });
-        await new Promise((resolve) => setTimeout(resolve, 550));
+    for (const y of yPositions) {
+      for (const x of xPositions) {
+        const [{ result: position }] = await chrome.scripting.executeScript({
+          target: { tabId }, args: [x, y],
+          func: async (targetX, targetY) => {
+            window.scrollTo({ left: targetX, top: targetY, behavior: "instant" });
+            // Wait for layout and paint after scrolling (including lazy content).
+            await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+            await new Promise((resolve) => setTimeout(resolve, 180));
+            return { x: window.scrollX, y: window.scrollY };
+          }
+        });
         const dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, { format: "png" });
         const bitmap = await createImageBitmap(await (await fetch(dataUrl)).blob());
-        const dx = Math.round(x * scale), dy = Math.round(y * scale);
-        const width = Math.min(bitmap.width, canvas.width - dx);
-        const height = Math.min(bitmap.height, canvas.height - dy);
-        context.drawImage(bitmap, 0, 0, width, height, dx, dy, width, height);
+        const dx = Math.round((position?.x ?? x) * scale);
+        const dy = Math.round((position?.y ?? y) * scale);
+        const drawWidth = Math.min(Math.ceil(page.viewportWidth * scale), canvas.width - dx);
+        const drawHeight = Math.min(Math.ceil(page.viewportHeight * scale), canvas.height - dy);
+        if (drawWidth > 0 && drawHeight > 0) {
+          context.drawImage(bitmap, 0, 0, bitmap.width, bitmap.height, dx, dy, drawWidth, drawHeight);
+        }
         bitmap.close();
       }
     }
   } finally {
     await chrome.scripting.executeScript({ target: { tabId }, args: [page.scrollX, page.scrollY],
-      func: (scrollX, scrollY) => window.scrollTo(scrollX, scrollY) });
+      func: (scrollX, scrollY) => window.scrollTo({ left: scrollX, top: scrollY, behavior: "instant" })
+    }).catch(() => {});
   }
+
   const blob = await canvas.convertToBlob({ type: "image/png" });
   const dataUrl = await new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -136,15 +179,12 @@ document.querySelector("#captureFullPage").addEventListener("click", () => runCa
   const tab = await activeTab(); await captureFullPage(tab.id);
 }));
 
-document.querySelector("#captureArea").addEventListener("click", async () => {
-  try {
-    const tab = await activeTab();
-    setStatus("Select a rectangle on the webpage. Press Escape to cancel.");
-    const response = await chrome.runtime.sendMessage({ type: "CAPTURE_SELECTED_AREA", tabId: tab.id, windowId: tab.windowId });
-    if (!response?.ok) throw new Error(response?.error || "Area capture was cancelled.");
-    setStatus("Selected area saved to Downloads.");
-  } catch (error) { setStatus(error.message || "Area capture failed."); }
-});
+document.querySelector("#captureArea").addEventListener("click", () => runCapture("Custom-area capture", async () => {
+  const tab = await activeTab();
+  setStatus("Select a rectangle on the webpage. Press Escape to cancel.");
+  const response = await chrome.runtime.sendMessage({ type: "CAPTURE_SELECTED_AREA", tabId: tab.id, windowId: tab.windowId });
+  if (!response?.ok) throw new Error(response?.error || "Area capture was cancelled.");
+}));
 
 document.querySelector("#captureAllTabs").addEventListener("click", () => runCapture("All-tabs capture", async () => {
   const tabs = await chrome.tabs.query({ currentWindow: true });
