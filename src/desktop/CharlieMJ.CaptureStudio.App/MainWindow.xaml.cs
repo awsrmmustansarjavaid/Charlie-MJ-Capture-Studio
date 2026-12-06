@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using CharlieMJ.CaptureStudio.Application.Services;
