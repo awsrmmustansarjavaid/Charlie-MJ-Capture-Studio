@@ -1,34 +1,27 @@
-using System.Drawing;
 using CharlieMJ.CaptureStudio.Core.Models;
+using System.Drawing;
 
 namespace CharlieMJ.CaptureStudio.Core.Interfaces;
 
-/// <summary>Provides screenshot capture operations for the Windows desktop.</summary>
+/// <summary>
+/// Provides operating-system screenshot capture operations.
+/// </summary>
 public interface IScreenshotCaptureService
 {
-    /// <summary>Captures every monitor in the Windows virtual desktop.</summary>
-    /// <param name="destinationDirectory">Directory where the PNG file is saved.</param>
-    /// <param name="cancellationToken">Token used to cancel the capture.</param>
-    /// <returns>Metadata for the saved screenshot.</returns>
+    /// <summary>
+    /// Captures the complete virtual desktop and saves it as a PNG file.
+    /// </summary>
+    /// <param name="destinationDirectory">Directory in which the PNG is created.</param>
+    /// <param name="cancellationToken">Token used to cancel the operation.</param>
     Task<CaptureResult> CaptureVirtualDesktopAsync(
         string destinationDirectory,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        string filenamePrefix = "Capture");
 
-    /// <summary>Captures the primary Windows display.</summary>
-    /// <param name="destinationDirectory">Directory where the PNG file is saved.</param>
-    /// <param name="cancellationToken">Token used to cancel the capture.</param>
-    /// <returns>Metadata for the saved screenshot.</returns>
-    Task<CaptureResult> CapturePrimaryScreenAsync(
-        string destinationDirectory,
-        CancellationToken cancellationToken = default);
-
-    /// <summary>Captures a rectangular region of the virtual desktop.</summary>
-    /// <param name="region">Screen coordinates and dimensions of the selected region.</param>
-    /// <param name="destinationDirectory">Directory where the PNG file is saved.</param>
-    /// <param name="cancellationToken">Token used to cancel the capture.</param>
-    /// <returns>Metadata for the saved screenshot.</returns>
+    /// <summary>Captures a selected screen rectangle and saves it as PNG.</summary>
     Task<CaptureResult> CaptureRegionAsync(
         Rectangle region,
         string destinationDirectory,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        string filenamePrefix = "Selected_Area");
 }

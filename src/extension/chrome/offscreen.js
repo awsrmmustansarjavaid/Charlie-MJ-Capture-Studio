@@ -1,88 +1,123 @@
-// Offscreen document: stitches screenshot tiles into one or more image parts.
-// Large output is split into parts so no single canvas exceeds browser limits.
-const jobs = new Map();
-const MAX_DIM = 16000;
+let mediaStream;
+let mediaRecorder;
+let recordingStream;
+let cropAnimationFrame = 0;
+let cropVideo;
+let recordedChunks = [];
 
-function mime(format) { return format === 'jpg' ? 'image/jpeg' : format === 'webp' ? 'image/webp' : 'image/png'; }
-
-async function decode(dataUrl) {
-  const res = await fetch(dataUrl);
-  return createImageBitmap(await res.blob());
+/** Create a data URL from a Blob without exposing a temporary object URL. */
+function blobToDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
 }
 
-async function finishPart(job, index) {
-  const part = job.parts.get(index);
-  if (!part || part.done) return null;
-  part.done = true;
-  const blob = await part.canvas.convertToBlob({ type: mime(job.format), quality: job.quality / 100 });
-  const url = URL.createObjectURL(blob);
-  job.urls.push(url);
-  part.canvas.width = part.canvas.height = 1;   // release memory
-  job.parts.delete(index);
-  return { index, count: job.count, url, width: job.outW, height: part.h, bytes: blob.size };
-}
-
-const handlers = {
-  begin({ jobId, outW, outH, format, quality }) {
-    if (outW > MAX_DIM) throw new Error(`The page is ${outW}px wide when captured, which is more than the ${MAX_DIM}px limit. Use Custom to select a narrower area.`);
-    const partMax = Math.max(2000, Math.min(MAX_DIM, Math.floor(40_000_000 / outW)));
-    const count = Math.max(1, Math.ceil(outH / partMax));
-    const partH = Math.ceil(outH / count);
-    jobs.set(jobId, { outW, outH, format, quality, count, partH, parts: new Map(), urls: [], finished: new Set() });
-    return { count };
-  },
-
-  async tile({ jobId, dataUrl, sx, sy, sw, sh, dx, dy, finalizeAbove }) {
-    const job = jobs.get(jobId);
-    if (!job) throw new Error('Unknown capture job.');
-    const bmp = await decode(dataUrl);
-    try {
-      sw = Math.min(sw, bmp.width - sx); sh = Math.min(sh, bmp.height - sy);
-      if (sw <= 0 || sh <= 0) return { parts: [] };
-      const first = Math.floor(dy / job.partH), last = Math.floor((dy + sh - 1) / job.partH);
-      for (let i = first; i <= last && i < job.count; i++) {
-        if (job.finished.has(i)) continue;
-        const top = i * job.partH, h = Math.min(job.partH, job.outH - top);
-        let part = job.parts.get(i);
-        if (!part) {
-          const canvas = new OffscreenCanvas(job.outW, h);
-          const ctx = canvas.getContext('2d', { alpha: false });
-          ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, job.outW, h);
-          part = { canvas, ctx, h };
-          job.parts.set(i, part);
-        }
-        const y0 = Math.max(dy, top), y1 = Math.min(dy + sh, top + h);
-        if (y1 <= y0) continue;
-        part.ctx.drawImage(bmp, sx, sy + (y0 - dy), sw, y1 - y0, dx, y0 - top, sw, y1 - y0);
-      }
-    } finally { bmp.close(); }
-    const done = [];
-    if (finalizeAbove != null) {
-      for (const i of [...job.parts.keys()]) {
-        if ((i + 1) * job.partH <= finalizeAbove) { job.finished.add(i); done.push(await finishPart(job, i)); }
-      }
-    }
-    return { parts: done.filter(Boolean) };
-  },
-
-  async end({ jobId }) {
-    const job = jobs.get(jobId);
-    const done = [];
-    for (const i of [...job.parts.keys()]) { job.finished.add(i); done.push(await finishPart(job, i)); }
-    return { parts: done.filter(Boolean) };
-  },
-
-  release({ jobId }) {
-    const job = jobs.get(jobId);
-    if (job) { job.urls.forEach((u) => URL.revokeObjectURL(u)); jobs.delete(jobId); }
-    return {};
+/** Crop and caption a screenshot before saving it through Chrome Downloads. */
+async function processCaptureImage({ dataUrl, crop, caption, filename, imageFormat = "png", imageQuality = 90 }) {
+  const bitmap = await createImageBitmap(await (await fetch(dataUrl)).blob());
+  const scale = crop?.devicePixelRatio || 1;
+  const sx = crop ? Math.max(0, Math.round(crop.x * scale)) : 0;
+  const sy = crop ? Math.max(0, Math.round(crop.y * scale)) : 0;
+  const sw = crop ? Math.min(bitmap.width - sx, Math.round(crop.width * scale)) : bitmap.width;
+  const sh = crop ? Math.min(bitmap.height - sy, Math.round(crop.height * scale)) : bitmap.height;
+  if (sw <= 0 || sh <= 0) throw new Error("The selected screenshot area is outside the captured image.");
+  const canvas = document.createElement("canvas");
+  const captionHeight = caption?.trim() ? Math.max(48, Math.round(sw * 0.055)) : 0;
+  canvas.width = sw; canvas.height = sh + captionHeight;
+  const context = canvas.getContext("2d");
+  context.drawImage(bitmap, sx, sy, sw, sh, 0, 0, sw, sh);
+  bitmap.close();
+  if (captionHeight) {
+    context.fillStyle = "rgba(9, 20, 38, .94)";
+    context.fillRect(0, sh, sw, captionHeight);
+    context.fillStyle = "#ffffff";
+    context.font = `600 ${Math.max(16, Math.round(captionHeight * .36))}px Segoe UI, Arial`;
+    context.textBaseline = "middle";
+    context.fillText(caption.trim().slice(0, 120), Math.round(captionHeight * .35), sh + captionHeight / 2, sw - captionHeight * .7);
   }
-};
+  const mimeType = imageFormat === "jpeg" ? "image/jpeg" : "image/png";
+  const outputBlob = await new Promise((resolve) => canvas.toBlob(resolve, mimeType, Math.max(0.5, Math.min(1, imageQuality / 100))));
+  if (!outputBlob) throw new Error("The screenshot could not be encoded.");
+  const outputName = imageFormat === "jpeg" ? filename.replace(/\.png$/i, ".jpg") : filename;
+  await chrome.downloads.download({ url: await blobToDataUrl(outputBlob), filename: outputName, saveAs: true });
+  return { ok: true };
+}
 
-chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
-  if (msg?.target !== 'offscreen') return false;
-  Promise.resolve().then(() => handlers[msg.action](msg))
-    .then((r) => sendResponse({ ok: true, ...r }))
-    .catch((e) => sendResponse({ ok: false, error: e?.message || String(e) }));
+/** Start recording a user-approved tab or desktop/window stream. */
+async function startRecording(streamId, source, crop = null) {
+  const isDesktop = source === "desktop";
+  mediaStream = await navigator.mediaDevices.getUserMedia({
+    audio: false,
+    video: isDesktop ? {
+      mandatory: { chromeMediaSource: "desktop", chromeMediaSourceId: streamId,
+      maxFrameRate: 30, maxWidth: 3840, maxHeight: 2160 }
+    } : {
+      mandatory: { chromeMediaSource: "tab", chromeMediaSourceId: streamId }
+    }
+  });
+  recordedChunks = [];
+  const settings = await chrome.storage.local.get({ recordingQuality: "high", frameRate: "30" });
+  const frameRate = Number(settings.frameRate) || 30;
+  await mediaStream.getVideoTracks()[0]?.applyConstraints({ frameRate }).catch(() => {});
+  recordingStream = mediaStream;
+  if (crop && source === "tab") {
+    cropVideo = document.createElement("video");
+    cropVideo.muted = true;
+    cropVideo.playsInline = true;
+    cropVideo.srcObject = mediaStream;
+    await cropVideo.play();
+    const scale = crop.devicePixelRatio || 1;
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(2, Math.round(crop.width * scale));
+    canvas.height = Math.max(2, Math.round(crop.height * scale));
+    const context = canvas.getContext("2d");
+    const drawFrame = () => {
+      if (!cropVideo || cropVideo.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
+      context.drawImage(cropVideo, Math.round(crop.x * scale), Math.round(crop.y * scale), canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
+      cropAnimationFrame = requestAnimationFrame(drawFrame);
+    };
+    drawFrame();
+    recordingStream = canvas.captureStream(frameRate);
+  }
+  const preferred = "video/webm;codecs=vp9";
+  const fallback = "video/webm;codecs=vp8";
+  const mimeType = MediaRecorder.isTypeSupported(preferred) ? preferred : fallback;
+  const videoBitsPerSecond = settings.recordingQuality === "high" ? 8_000_000 : 3_500_000;
+  mediaRecorder = new MediaRecorder(recordingStream, { mimeType, videoBitsPerSecond });
+  mediaRecorder.addEventListener("dataavailable", (event) => {
+    if (event.data.size) recordedChunks.push(event.data);
+  });
+  mediaRecorder.start(1000);
+}
+
+/** Stop the active recording and save a WebM file locally. */
+async function stopRecording() {
+  if (!mediaRecorder || mediaRecorder.state === "inactive") throw new Error("There is no active recording.");
+  await new Promise((resolve) => {
+    mediaRecorder.addEventListener("stop", resolve, { once: true });
+    mediaRecorder.stop();
+  });
+  if (cropAnimationFrame) cancelAnimationFrame(cropAnimationFrame);
+  recordingStream?.getTracks().forEach((track) => track.stop());
+  if (recordingStream !== mediaStream) mediaStream?.getTracks().forEach((track) => track.stop());
+  if (cropVideo) { cropVideo.pause(); cropVideo.srcObject = null; cropVideo.remove(); }
+  const blob = new Blob(recordedChunks, { type: "video/webm" });
+  const filename = `Charlie-MJ-Captures/Recording-${new Date().toISOString().replaceAll(":", "-")}.webm`;
+  await chrome.downloads.download({ url: await blobToDataUrl(blob), filename, saveAs: true });
+  mediaRecorder = undefined; mediaStream = undefined; recordingStream = undefined; cropVideo = undefined; cropAnimationFrame = 0; recordedChunks = [];
+  return { ok: true };
+}
+
+chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  let operation;
+  if (message.type === "OFFSCREEN_START_RECORDING") operation = startRecording(message.streamId, message.source, message.crop || null);
+  else if (message.type === "OFFSCREEN_STOP_RECORDING") operation = stopRecording();
+  else if (message.type === "OFFSCREEN_PROCESS_IMAGE") operation = processCaptureImage(message);
+  else return false;
+  operation.then((result) => sendResponse(result || { ok: true }))
+    .catch((error) => sendResponse({ ok: false, error: error.message }));
   return true;
 });

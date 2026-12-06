@@ -1,82 +1,9 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Capture Studio Settings</title><link rel="stylesheet" href="popup.css"></head>
-<body class="page">
-<header style="margin-bottom:18px"><img src="assets/icons/icon48.png" width="42" height="42" alt=""><div><h1>Settings</h1><p>Charlie MJ Capture Studio</p></div></header>
-<div class="layout">
-<nav class="tabs" id="tabs"></nav>
-<main class="card">
-
-<section data-tab="General">
-  <h2>General</h2>
-  <div class="row"><label for="defaultMode">Default capture mode</label>
-    <select id="defaultMode"><option value="visible">Visible area</option><option value="entire">Entire page</option><option value="custom">Custom region</option></select></div>
-  <div class="row"><label for="theme">Theme</label>
-    <select id="theme"><option value="dark">Dark</option><option value="light">Light</option><option value="auto">Match system</option></select></div>
-  <label class="check"><input type="checkbox" id="notify"><span>Show a notification when a capture finishes or fails</span></label>
-</section>
-
-<section data-tab="Screenshots">
-  <h2>Screenshots</h2>
-  <div class="row"><label for="format">Image format</label>
-    <select id="format"><option value="png">PNG (lossless)</option><option value="jpg">JPG (smaller)</option><option value="webp">WebP (smaller)</option></select></div>
-  <div class="row"><label for="quality">JPG / WebP quality: <b id="qv"></b>%</label>
-    <input type="range" id="quality" min="40" max="100" step="1"></div>
-</section>
-
-<section data-tab="Full page">
-  <h2>Entire page</h2>
-  <div class="row"><label for="scrollDelay">Delay after each scroll (ms)</label><input type="number" id="scrollDelay" min="550" max="5000" step="50">
-    <small>Time for the page to settle before each screenshot. Chrome allows about two screenshots per second, so the minimum is 550 ms. Increase for slow or animated pages.</small></div>
-  <div class="row"><label for="overlap">Overlap between screenshots (px)</label><input type="number" id="overlap" min="0" max="400" step="10"></div>
-  <div class="row"><label for="maxHeight">Maximum page height (CSS px)</label><input type="number" id="maxHeight" min="2000" max="500000" step="1000">
-    <small>Stops very long or infinite pages. Output taller than the browser can encode in one image is automatically saved as several numbered parts.</small></div>
-  <div class="row"><label for="hideSticky">Sticky / fixed elements</label>
-    <select id="hideSticky"><option value="smart">Smart: keep header at top and footer at bottom, hide repeats</option><option value="never">Never hide (may repeat on every screen)</option></select></div>
-  <label class="check"><input type="checkbox" id="loadLazy"><span>Scroll through the page first to load lazy images and infinite-scroll content<small>Also used by “Scroll to page bottom” in Custom.</small></span></label>
-  <div class="row"><label for="infiniteLimit">Infinite scroll: maximum extra loads</label><input type="number" id="infiniteLimit" min="0" max="100"></div>
-</section>
-
-<section data-tab="Custom capture">
-  <h2>Custom capture</h2>
-  <p class="empty" style="line-height:1.6">Pick <b>Custom region</b>, then drag a rectangle on the page. Resize with the handles, move it by dragging inside, nudge it with the arrow keys (Shift + arrows resizes). Scroll the page while dragging to extend the area downward, or tick <b>Scroll to page bottom</b> to capture the selected width from the selection top to the end of the page.</p>
-  <label class="check"><input type="checkbox" id="customToBottomDefault"><span>Tick “Scroll to page bottom” by default</span></label>
-</section>
-
-<section data-tab="Downloads">
-  <h2>Downloads</h2>
-  <div class="row"><label for="saveFolder">Subfolder inside your Chrome Downloads folder</label><input type="text" id="saveFolder" maxlength="80" placeholder="Charlie-MJ-Capture-Studio">
-    <small>Chrome extensions cannot silently choose an arbitrary folder. Change the base location in Chrome Settings › Downloads, or enable “Ask where to save” below.</small></div>
-  <div class="row"><label for="filenameTemplate">File name template</label><input type="text" id="filenameTemplate" maxlength="120">
-    <small>Tokens: <code>{title}</code> <code>{mode}</code> <code>{domain}</code> <code>{date}</code> <code>{time}</code></small></div>
-  <label class="check"><input type="checkbox" id="saveAs"><span>Ask where to save each capture (single-image captures)</span></label>
-  <label class="check"><input type="checkbox" id="showAfter"><span>Show the file in its folder after saving</span></label>
-</section>
-
-<section data-tab="Shortcuts">
-  <h2>Keyboard shortcuts</h2>
-  <table id="shortcuts"></table>
-  <div class="save"><button class="secondary" id="openShortcuts" style="flex:none;padding:11px 18px">Change shortcuts in Chrome</button></div>
-  <p class="empty">Chrome manages shortcut assignment and warns about conflicts on its own shortcuts page.</p>
-</section>
-
-<section data-tab="History">
-  <h2>History</h2>
-  <div class="row"><label for="historyMax">Maximum entries kept</label><input type="number" id="historyMax" min="1" max="1000"></div>
-  <div class="save"><button class="secondary" id="openHistory" style="flex:none;padding:11px 18px">Open history</button><button class="danger" id="clearHistory" style="flex:none;padding:11px 18px">Clear history</button></div>
-</section>
-
-<section data-tab="Privacy">
-  <h2>Privacy</h2>
-  <p style="line-height:1.7">Everything stays on your device. Screenshots are stitched locally and saved through Chrome's Downloads. There is no cloud upload, no account and no OCR.</p>
-  <table>
-    <tr><td>activeTab, scripting</td><td>Read the size of the page you capture and scroll it. Used only when you start a capture.</td></tr>
-    <tr><td>tabs</td><td>Check that the page stays in front while capturing.</td></tr>
-    <tr><td>downloads</td><td>Save images to your Downloads folder.</td></tr>
-    <tr><td>storage</td><td>Keep these settings and your capture history locally.</td></tr>
-    <tr><td>offscreen</td><td>Combine screenshots into one image.</td></tr>
-    <tr><td>notifications</td><td>Tell you when a capture finishes.</td></tr>
-  </table>
-</section>
-
-<div class="save"><button id="save" class="primary">Save settings</button><button id="reset" class="secondary" style="flex:none;padding:11px 18px">Reset to defaults</button><span id="status" role="status"></span></div>
-</main></div>
-<script type="module" src="options.js"></script></body></html>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Charlie MJ Capture Studio Settings</title><link rel="stylesheet" href="options.css"></head>
+<body><main class="settings-shell"><header><div><p class="eyebrow">CHARLIE MJ · CAPTURE STUDIO</p><h1>Extension settings</h1><p class="intro">Configure capture appearance, downloads and recording quality. Settings stay on this device.</p></div><div class="logo">CMJ</div></header>
+<form id="settingsForm">
+<section class="settings-card"><h2>Capture defaults</h2><label>Default screenshot caption<input name="captureCaption" maxlength="120" placeholder="Add a caption to screenshots"></label><label>Filename prefix<input name="filenamePrefix" maxlength="40" value="Charlie-MJ-Captures"></label><label>Image format<select name="imageFormat"><option value="png">PNG · lossless</option><option value="jpeg">JPEG · smaller files</option></select></label><label>JPEG quality <output id="qualityValue">90%</output><input name="imageQuality" type="range" min="50" max="100" value="90"></label></section>
+<section class="settings-card"><h2>Recording defaults</h2><label>Recording frame rate<select name="frameRate"><option value="15">15 FPS · smaller files</option><option value="24">24 FPS</option><option value="30" selected>30 FPS · recommended</option><option value="60">60 FPS · smoother</option></select></label><label>Recording quality<select name="recordingQuality"><option value="standard">Standard</option><option value="high" selected>High</option></select></label><p class="hint">Chrome records a browser tab, selected webpage rectangle, or a screen/window chosen in Chrome's permission picker. Video is saved as WebM.</p></section>
+<section class="settings-card"><h2>Privacy & permissions</h2><p class="hint">Incognito access and local-file access must be enabled manually in Chrome's extension settings. Protected browser pages may not be capturable. Captures are saved locally; the extension does not upload them.</p></section>
+<div class="actions"><button type="submit" class="save">Save settings</button><button type="button" id="resetSettings" class="reset">Restore defaults</button><span id="saveStatus" role="status"></span></div>
+</form><footer>No OCR · No text extraction · No automatic uploads</footer></main><script src="options.js"></script></body></html>
