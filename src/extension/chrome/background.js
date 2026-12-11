@@ -115,40 +115,115 @@ async function selectPageArea(tabId) {
   return result;
 }
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const inPage = async (tabId, func, ...args) => (await chrome.scripting.executeScript({ target: { tabId }, func, args }))[0].result;
+// Chrome allows only two captureVisibleTab calls per second.
+const grab = async (windowId) => { await sleep(600); return chrome.tabs.captureVisibleTab(windowId, { format: "png" }); };
+
+async function toOffscreen(message) {
+  await ensureOffscreenDocument();
+  const result = await chrome.runtime.sendMessage(message);
+  if (!result?.ok) throw new Error(result?.error || "Processing failed.");
+  if (result.url) await chrome.downloads.download({ url: result.url, filename: result.filename });
+  return { ok: true };
+}
+
+async function save(dataUrl, label, crop = null) {
+  const s = await chrome.storage.local.get({ captureCaption: "", filenamePrefix: "Charlie-MJ-Captures", imageFormat: "png", imageQuality: 90 });
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+  return toOffscreen({ type: "OFFSCREEN_PROCESS_IMAGE", dataUrl, crop, caption: s.captureCaption,
+    imageFormat: s.imageFormat, imageQuality: Number(s.imageQuality), filename: `${s.filenamePrefix}/${label}-${stamp}.png` });
+}
+
+async function startOffscreenRecording(options) {
+  const settings = await chrome.storage.local.get({ recordingQuality: "high", frameRate: "30" });
+  const result = await toOffscreen({ type: "OFFSCREEN_START_RECORDING", settings, ...options });
+  recordingActive = true;
+  return result;
+}
+
+/** Scroll vertically and stitch. Runs here so closing the popup cannot stop it. */
+async function captureFullPage(tabId, windowId) {
+  const page = await inPage(tabId, () => ({ height: document.documentElement.scrollHeight, view: innerHeight, width: innerWidth, y: scrollY }));
+  let canvas, context, scale;
+  try {
+    for (let y = 0; ; y += page.view) {
+      const actual = await inPage(tabId, (top, hide) => {
+        if (hide) for (const el of document.querySelectorAll("body *")) {
+          if (["fixed", "sticky"].includes(getComputedStyle(el).position)) {
+            el.dataset.cmjHidden = el.style.visibility; el.style.visibility = "hidden";
+          }
+        }
+        scrollTo({ top, behavior: "instant" });
+        return scrollY;
+      }, y, y > 0);
+      const bitmap = await createImageBitmap(await (await fetch(await grab(windowId))).blob());
+      if (!canvas) {
+        const ratio = bitmap.width / page.width;
+        scale = ratio * Math.min(1, 30000 / (page.height * ratio), Math.sqrt(40e6 / (page.width * page.height * ratio * ratio)));
+        canvas = new OffscreenCanvas(Math.round(page.width * scale), Math.round(page.height * scale));
+        context = canvas.getContext("2d");
+      }
+      context.drawImage(bitmap, 0, Math.round(actual * scale), canvas.width, Math.round(page.view * scale));
+      bitmap.close();
+      if (y + page.view >= page.height) break;
+    }
+  } finally {
+    await inPage(tabId, (top) => {
+      for (const el of document.querySelectorAll("[data-cmj-hidden]")) { el.style.visibility = el.dataset.cmjHidden; delete el.dataset.cmjHidden; }
+      scrollTo({ top, behavior: "instant" });
+    }, page.y);
+  }
+  const blob = await canvas.convertToBlob({ type: "image/png" });
+  const dataUrl = await new Promise((resolve) => { const f = new FileReader(); f.onload = () => resolve(f.result); f.readAsDataURL(blob); });
+  return save(dataUrl, "Full-Page");
+}
+
+async function loaded(tabId) {
+  for (let i = 0; i < 120; i++) { if ((await chrome.tabs.get(tabId)).status === "complete") return; await sleep(250); }
+  throw new Error("A page took too long to load.");
+}
+
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message.type?.startsWith("OFFSCREEN_")) return false;
   (async () => {
+    const { tabId, windowId } = message;
+    if (message.type === "CAPTURE_VISIBLE") return save(await grab(windowId), "Visible");
+    if (message.type === "CAPTURE_FULL_PAGE") return captureFullPage(tabId, windowId);
     if (message.type === "CAPTURE_SELECTED_AREA") {
-      const area = await selectPageArea(message.tabId);
+      const area = await selectPageArea(tabId);
       if (!area) throw new Error("Area selection cancelled or too small.");
-      await new Promise((resolve) => setTimeout(resolve, 100));
-      const image = await chrome.tabs.captureVisibleTab(message.windowId, { format: "png" });
-      await ensureOffscreenDocument();
-      const preferences = await chrome.storage.local.get({ captureCaption: "", filenamePrefix: "Charlie-MJ-Captures", imageFormat: "png", imageQuality: 90 });
-      const extension = preferences.imageFormat === "jpeg" ? "jpg" : "png";
-      const response = await chrome.runtime.sendMessage({
-        type: "OFFSCREEN_PROCESS_IMAGE", dataUrl: image, crop: area,
-        caption: preferences.captureCaption,
-        imageFormat: preferences.imageFormat, imageQuality: Number(preferences.imageQuality),
-        filename: `${preferences.filenamePrefix}/Selected-Area-${new Date().toISOString().replaceAll(":", "-")}.${extension}`
-      });
-      if (!response?.ok) throw new Error(response?.error || "Could not save selected area.");
+      return save(await grab(windowId), "Selected-Area", area);
+    }
+    if (message.type === "CAPTURE_ALL_TABS") {
+      const tabs = await chrome.tabs.query({ windowId });
+      const original = tabs.find((t) => t.active);
+      try {
+        for (const t of tabs.filter((t) => t.url?.startsWith("http"))) {
+          await chrome.tabs.update(t.id, { active: true });
+          await save(await grab(windowId), `Tab-${t.id}`);
+        }
+      } finally { await chrome.tabs.update(original.id, { active: true }); }
+      return { ok: true };
+    }
+    if (message.type === "CAPTURE_URLS") {
+      for (const value of message.urls) {
+        const url = new URL(value);
+        if (!/^https?:$/.test(url.protocol)) throw new Error(`Unsupported URL: ${value}`);
+        const t = await chrome.tabs.create({ url: url.href });
+        try { await loaded(t.id); await save(await grab(t.windowId), "Batch"); }
+        finally { await chrome.tabs.remove(t.id); }
+      }
       return { ok: true };
     }
     if (message.type === "START_RECORDING") {
-      await ensureOffscreenDocument();
-      const result = await chrome.runtime.sendMessage({ type: "OFFSCREEN_START_RECORDING", streamId: message.streamId, source: message.source });
-      if (result?.ok) recordingActive = true;
-      return result;
+      return startOffscreenRecording({ streamId: message.streamId, source: message.source });
     }
     if (message.type === "REQUEST_SELECTED_AREA_RECORDING") {
       const area = await selectPageArea(message.tabId);
       if (!area) throw new Error("Area selection cancelled or too small.");
       const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: message.tabId });
-      await ensureOffscreenDocument();
-      const result = await chrome.runtime.sendMessage({ type: "OFFSCREEN_START_RECORDING", streamId, source: "tab", crop: area });
-      if (result?.ok) recordingActive = true;
-      return result;
+      return startOffscreenRecording({ streamId, source: "tab", crop: area });
     }
     if (message.type === "REQUEST_DESKTOP_RECORDING") {
       const streamId = await new Promise((resolve, reject) => {
@@ -157,22 +232,14 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
           else resolve(id);
         });
       });
-      await ensureOffscreenDocument();
-      const result = await chrome.runtime.sendMessage({ type: "OFFSCREEN_START_RECORDING", streamId, source: "desktop" });
-      if (result?.ok) recordingActive = true;
-      return result;
+      return startOffscreenRecording({ streamId, source: "desktop" });
     }
     if (message.type === "STOP_RECORDING") {
-      await ensureOffscreenDocument();
-      const result = await chrome.runtime.sendMessage({ type: "OFFSCREEN_STOP_RECORDING" });
-      if (result?.ok) recordingActive = false;
+      const result = await toOffscreen({ type: "OFFSCREEN_STOP_RECORDING" });
+      recordingActive = false;
       return result;
     }
     if (message.type === "GET_RECORDING_STATE") return { ok: true, recording: recordingActive };
-    if (message.type === "PROCESS_CAPTURE_IMAGE") {
-      await ensureOffscreenDocument();
-      return chrome.runtime.sendMessage({ type: "OFFSCREEN_PROCESS_IMAGE", ...message });
-    }
     return { ok: false, error: "Unknown extension command." };
   })().then(sendResponse).catch((error) => sendResponse({ ok: false, error: error.message }));
   return true;

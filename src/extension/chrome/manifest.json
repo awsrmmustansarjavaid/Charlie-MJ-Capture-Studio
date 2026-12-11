@@ -2,13 +2,22 @@
   "manifest_version": 3,
   "name": "Charlie MJ Capture Studio",
   "description": "Local-first browser screenshots and recording. No OCR or text extraction.",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "minimum_chrome_version": "116",
   "permissions": [
-    "activeTab", "downloads", "storage", "tabs", "scripting",
-    "tabCapture", "desktopCapture", "offscreen"
+    "activeTab",
+    "downloads",
+    "storage",
+    "tabs",
+    "scripting",
+    "tabCapture",
+    "desktopCapture",
+    "offscreen"
   ],
-  "background": { "service_worker": "background.js", "type": "module" },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
   "options_page": "options.html",
   "action": {
     "default_title": "Charlie MJ Capture Studio",
@@ -19,5 +28,8 @@
     "32": "assets/icons/icon32.png",
     "48": "assets/icons/icon48.png",
     "128": "assets/icons/icon128.png"
-  }
+  },
+  "optional_host_permissions": [
+    "<all_urls>"
+  ]
 }

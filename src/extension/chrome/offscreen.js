@@ -51,12 +51,11 @@ async function processCaptureImage({ dataUrl, crop, caption, filename, imageForm
   const outputBlob = await new Promise((resolve) => canvas.toBlob(resolve, mimeType, Math.max(0.5, Math.min(1, imageQuality / 100))));
   if (!outputBlob) throw new Error("The screenshot could not be encoded.");
   const outputName = imageFormat === "jpeg" ? filename.replace(/\.png$/i, ".jpg") : filename;
-  await chrome.downloads.download({ url: await blobToDataUrl(outputBlob), filename: outputName, saveAs: true });
-  return { ok: true };
+  return { ok: true, url: URL.createObjectURL(outputBlob), filename: outputName };
 }
 
 /** Start recording a user-approved tab or desktop/window stream. */
-async function startRecording(streamId, source, crop = null) {
+async function startRecording(streamId, source, crop = null, settings = {}) {
   const isDesktop = source === "desktop";
   mediaStream = await navigator.mediaDevices.getUserMedia({
     audio: false,
@@ -68,7 +67,6 @@ async function startRecording(streamId, source, crop = null) {
     }
   });
   recordedChunks = [];
-  const settings = await chrome.storage.local.get({ recordingQuality: "high", frameRate: "30" });
   const frameRate = Number(settings.frameRate) || 30;
   await mediaStream.getVideoTracks()[0]?.applyConstraints({ frameRate }).catch(() => {});
   recordingStream = mediaStream;
@@ -78,7 +76,7 @@ async function startRecording(streamId, source, crop = null) {
     cropVideo.playsInline = true;
     cropVideo.srcObject = mediaStream;
     await cropVideo.play();
-    const scale = crop.devicePixelRatio || 1;
+    const scale = cropVideo.videoWidth / crop.viewportWidth;
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(2, Math.round(crop.width * scale));
     canvas.height = Math.max(2, Math.round(crop.height * scale));
@@ -86,9 +84,8 @@ async function startRecording(streamId, source, crop = null) {
     const drawFrame = () => {
       if (!cropVideo || cropVideo.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
       context.drawImage(cropVideo, Math.round(crop.x * scale), Math.round(crop.y * scale), canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
-      cropAnimationFrame = requestAnimationFrame(drawFrame);
     };
-    drawFrame();
+    cropAnimationFrame = setInterval(drawFrame, 1000 / frameRate);
     recordingStream = canvas.captureStream(frameRate);
   }
   const preferred = "video/webm;codecs=vp9";
@@ -109,20 +106,20 @@ async function stopRecording() {
     mediaRecorder.addEventListener("stop", resolve, { once: true });
     mediaRecorder.stop();
   });
-  if (cropAnimationFrame) cancelAnimationFrame(cropAnimationFrame);
+  if (cropAnimationFrame) clearInterval(cropAnimationFrame);
   recordingStream?.getTracks().forEach((track) => track.stop());
   if (recordingStream !== mediaStream) mediaStream?.getTracks().forEach((track) => track.stop());
   if (cropVideo) { cropVideo.pause(); cropVideo.srcObject = null; cropVideo.remove(); }
   const blob = new Blob(recordedChunks, { type: "video/webm" });
   const filename = `Charlie-MJ-Captures/Recording-${new Date().toISOString().replaceAll(":", "-")}.webm`;
-  await chrome.downloads.download({ url: await blobToDataUrl(blob), filename, saveAs: true });
+  const url = URL.createObjectURL(blob);
   mediaRecorder = undefined; mediaStream = undefined; recordingStream = undefined; cropVideo = undefined; cropAnimationFrame = 0; recordedChunks = [];
-  return { ok: true };
+  return { ok: true, url, filename };
 }
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   let operation;
-  if (message.type === "OFFSCREEN_START_RECORDING") operation = startRecording(message.streamId, message.source, message.crop || null);
+  if (message.type === "OFFSCREEN_START_RECORDING") operation = startRecording(message.streamId, message.source, message.crop || null, message.settings);
   else if (message.type === "OFFSCREEN_STOP_RECORDING") operation = stopRecording();
   else if (message.type === "OFFSCREEN_PROCESS_IMAGE") operation = processCaptureImage(message);
   else return false;
