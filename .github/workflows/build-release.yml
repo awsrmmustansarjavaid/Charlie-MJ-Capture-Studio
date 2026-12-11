@@ -1,0 +1,62 @@
+name: Build and Release Chrome Extension
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Validate extension
+        run: node scripts/validate-extension.mjs
+      - name: Check tag matches manifest version
+        if: github.ref_type == 'tag'
+        run: |
+          VERSION=$(node -p "require('./manifest.json').version")
+          if [ "$GITHUB_REF_NAME" != "v$VERSION" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match manifest version $VERSION"
+            exit 1
+          fi
+      - name: Package extension
+        run: bash scripts/package-extension.sh
+      - name: Upload installable extension
+        uses: actions/upload-artifact@v7
+        with:
+          name: chrome-extension-unpacked
+          path: dist/unpacked/
+          if-no-files-found: error
+      - name: Upload release ZIP and checksum
+        uses: actions/upload-artifact@v7
+        with:
+          name: chrome-extension-release
+          path: |
+            dist/*.zip
+            dist/*.sha256
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: chrome-extension-release
+          path: dist
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "$GITHUB_REF_NAME" --generate-notes
