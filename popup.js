@@ -1,0 +1,10 @@
+const statusEl=document.querySelector('#status');
+const status=m=>statusEl.textContent=m;
+async function active(){const [t]=await chrome.tabs.query({active:true,currentWindow:true});if(!t?.id)throw Error('No active webpage.');return t;}
+async function run(fn){for(const b of document.querySelectorAll('button'))b.disabled=true;try{await fn();status('Capture completed. Check Downloads.');}catch(e){status(e.message||'Capture failed.');}finally{for(const b of document.querySelectorAll('button'))b.disabled=false;}}
+async function save(dataUrl,label){const p=await chrome.storage.local.get({filenamePrefix:'Charlie-MJ-Captures',imageFormat:'png',imageQuality:90,captureCaption:''});const r=await chrome.runtime.sendMessage({type:'PROCESS_CAPTURE_IMAGE',dataUrl,caption:p.captureCaption,filename:`${p.filenamePrefix}/${label}-${new Date().toISOString().replaceAll(':','-')}.${p.imageFormat==='jpeg'?'jpg':'png'}`,imageFormat:p.imageFormat,imageQuality:Number(p.imageQuality)});if(!r?.ok)throw Error(r?.error||'Could not save image.');}
+document.querySelector('#openStudio').onclick=async()=>{try{const t=await active();const url=chrome.runtime.getURL(`studio.html?tabId=${t.id}&windowId=${t.windowId}`);await chrome.windows.create({url,type:'popup',width:1360,height:920,focused:true});}catch(e){status(e.message);}};
+document.querySelector('#openSettings').onclick=()=>chrome.runtime.openOptionsPage();
+document.querySelector('#captureVisible').onclick=()=>run(async()=>{const t=await active();await save(await chrome.tabs.captureVisibleTab(t.windowId,{format:'png'}),'Visible');});
+document.querySelector('#captureArea').onclick=()=>run(async()=>{const t=await active();const r=await chrome.runtime.sendMessage({type:'CAPTURE_SELECTED_AREA',tabId:t.id,windowId:t.windowId});if(!r?.ok)throw Error(r?.error||'Area capture failed.');});
+document.querySelector('#captureFullPage').onclick=()=>run(async()=>{const t=await active();const r=await chrome.runtime.sendMessage({type:'CAPTURE_FULL_PAGE',tabId:t.id,windowId:t.windowId});if(!r?.ok)throw Error(r?.error||'Full-page capture failed.');});
