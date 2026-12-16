@@ -13,3 +13,4 @@
 ## Unreleased
 - Image editor: line, ellipse, highlighter, redaction, step markers, captions, watermark, adjustments, flip, WebP export, clipboard copy, undo/redo shortcuts.
 - Fixed: rotation can now be undone.
+- Recorder: screen, webcam overlay and microphone with pause, countdown and WebM save.
