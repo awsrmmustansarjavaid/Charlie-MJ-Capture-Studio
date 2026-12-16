@@ -35,3 +35,17 @@ These checks validate JSON, JavaScript syntax, expected files and local script/s
 ## Release criteria
 
 All applicable checks must pass on the supported Chrome version and target operating systems. Record platform-specific audio and screen-picker limitations in release notes. Do not mark a feature complete based only on a static validation result.
+
+## Custom-area capture acceptance test (2.1.0)
+
+1. Load the unpacked extension from the repository root in Chrome (`chrome://extensions`).
+2. Open a normal HTTP/HTTPS webpage with visible content and scroll to the desired viewport.
+3. Open the extension popup and choose **Select area**, or open Studio and choose **Select capture area**.
+4. Confirm the page displays the crosshair overlay and selection hint.
+5. Drag a rectangle from top-left to bottom-right, then repeat with a bottom-right-to-top-left drag.
+6. Confirm the saved image contains only the selected rectangle from the original page, with no selector overlay or hint.
+7. Press Escape during another selection and confirm cancellation produces no image and does not leave the page in a locked-scroll state.
+8. Repeat at browser zoom 80%, 100% and 125%, and on a display with non-100% Windows scaling where available.
+9. Repeat on localhost and a permitted staging page. Confirm Chrome internal pages and the Web Store show a clear unsupported-page message.
+
+If this test fails, capture the exact error from the Studio status area and inspect the extension service-worker console at `chrome://extensions`.

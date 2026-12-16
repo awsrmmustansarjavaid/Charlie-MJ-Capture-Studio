@@ -165,10 +165,25 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   (async () => {
     if (message.type === "CAPTURE_FULL_PAGE") return captureFullPage(message.tabId, message.windowId);
     if (message.type === "CAPTURE_SELECTED_AREA") {
-      const area = await selectPageArea(message.tabId);
-      if (!area) throw new Error("Area selection cancelled or too small.");
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      // captureVisibleTab always captures the active tab in the requested
+      // window. Resolve and activate the intended tab first so a Studio popup
+      // or another focused window cannot make us crop the wrong page.
+      const tab = await chrome.tabs.get(message.tabId);
+      if (!tab?.id || tab.windowId !== message.windowId) {
+        throw new Error("The webpage tab is no longer available. Reopen Studio and try again.");
+      }
+      if (!/^https?:/i.test(tab.url || "")) {
+        throw new Error("Custom capture is available on normal HTTP/HTTPS webpages, not Chrome or protected pages.");
+      }
+      if (!tab.active) await chrome.tabs.update(tab.id, { active: true });
+
+      // Take the clean source frame BEFORE showing the selector. This avoids
+      // timing/focus races and guarantees the selection overlay is never
+      // accidentally included in the saved screenshot.
       const image = await chrome.tabs.captureVisibleTab(message.windowId, { format: "png" });
+      const area = await selectPageArea(tab.id);
+      if (!area) throw new Error("Area selection cancelled or too small. Drag a rectangle, or press Escape to cancel.");
+
       await ensureOffscreenDocument();
       const preferences = await chrome.storage.local.get({ captureCaption: "", filenamePrefix: "Charlie-MJ-Captures", imageFormat: "png", imageQuality: 90 });
       const extension = preferences.imageFormat === "jpeg" ? "jpg" : "png";

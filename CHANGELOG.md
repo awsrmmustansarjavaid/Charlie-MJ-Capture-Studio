@@ -1,6 +1,12 @@
 # Changelog
 
-## 2.0.0 — Studio expansion
+## 2.1.0 — Capture reliability and release packaging
+
+- Fixed custom-area capture orchestration: activate and validate the intended webpage, snapshot the clean viewport before drawing the selector, then crop that exact frame using the selected CSS-pixel rectangle.
+- Added regression coverage for custom-area capture sequencing and GitHub release packaging.
+- Updated GitHub Actions to run tests, validate the extension, build the installable ZIP, verify its archive integrity, upload the ZIP/checksum artifacts, and publish tagged releases.
+
+### Studio expansion (carried forward from 2.0.0)
 
 - Added a dedicated video tools workspace with local video preview and real-time WebM range export.
 - Added SRT and WebVTT import, text editing and export.

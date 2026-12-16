@@ -1,12 +1,12 @@
 # Charlie MJ Capture Studio
 
-**Release 2.0.0 · Chrome Manifest V3 · Local-first media workspace**
+**Release 2.1.0 · Chrome Manifest V3 · Local-first media workspace**
 
 Charlie MJ Capture Studio is a Chrome extension for webpage screenshots, scrolling capture, browser/screen recording, raster image editing, subtitle file workflows, and screenshot-based documentation. It runs locally in Chrome and does not require an account, server, or cloud upload.
 
 > **Release scope:** This repository is a tested, feature-bearing release, not a claim that every item in the original 20-group aspirational catalogue is implemented. The exact delivery status of every feature is recorded in [`docs/FEATURE-CHECKLIST.md`](docs/FEATURE-CHECKLIST.md). Browser-restricted and future features are marked honestly.
 
-## Implemented in 2.0.0
+## Implemented in 2.1.0
 
 ### Capture and recording
 - Visible viewport, drag-selected area, full-page scroll-and-stitch, selected element, and manual section capture.
@@ -115,3 +115,11 @@ See:
 ## License
 
 MIT. See [`LICENSE`](LICENSE).
+
+## GitHub Actions release workflow
+
+- Push or open a pull request against `main` to run the automated tests and extension validation.
+- Push to `main` or run the build workflow manually to create the installable ZIP and checksum as downloadable workflow artifacts.
+- To publish a GitHub Release, make sure `manifest.json` contains the intended version, then create and push a matching tag (for example `v2.1.0`). The workflow rejects tags that do not match the manifest version and attaches the ZIP plus checksum to the release.
+
+The release ZIP has `manifest.json` at its archive root. To install it, extract the ZIP and load the extracted folder containing `manifest.json` from `chrome://extensions` with Developer mode enabled.

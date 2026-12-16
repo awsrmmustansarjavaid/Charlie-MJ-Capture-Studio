@@ -35,3 +35,12 @@ The media library lists recent completed Charlie MJ items from Chrome Downloads.
 ## Privacy
 
 All processing is local. Review screenshots and recordings for secrets or personal information before sharing them. See `PRIVACY.md`.
+
+## Custom-area screenshot
+
+1. Navigate to the webpage you want to capture (HTTP or HTTPS).
+2. Open the extension and choose **Select area**, or open the Studio workspace and choose **Select capture area**.
+3. Drag across the page to draw a rectangle. The selection can be drawn in either direction.
+4. Press **Escape** to cancel. A successful selection is cropped from the clean viewport snapshot and saved to Chrome Downloads.
+
+Custom-area capture is not available on Chrome internal pages, the Chrome Web Store, or protected browser surfaces. If capture fails, check that the intended webpage is still open and that Chrome has granted the extension access to that site.
