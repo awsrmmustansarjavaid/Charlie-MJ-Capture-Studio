@@ -1,12 +1,22 @@
-# Privacy
+# Privacy and Permissions
 
-Charlie MJ Capture Studio 1.0.0 is designed for local processing.
+Charlie MJ Capture Studio is designed for local-first operation.
 
-- No account, cloud service, analytics endpoint or telemetry service is included.
-- Screenshot and recording data is processed in Chrome and saved through Chrome Downloads.
-- Preferences are stored in `chrome.storage.local` on the user's browser profile.
-- The extension does not perform OCR, page text extraction, scraping, or automatic upload.
-- The extension requests active-tab access only when the user invokes a feature; recording requires Chrome's explicit source selection. URL batch capture requests optional access only to the HTTP/HTTPS origins explicitly entered by the user, before opening those pages.
-- Chrome's own download history is queried to display recent files with the configured Charlie MJ prefix.
+- Captures and recordings are processed in the browser and saved using Chrome Downloads.
+- The extension has no analytics, account system, cloud upload endpoint or remote media processing.
+- `activeTab`, scripting and optional host permissions support user-initiated webpage capture.
+- `desktopCapture` and tab capture APIs are used only after a user starts a recording; desktop/window source selection is mediated by Chrome.
+- `downloads` is used to save generated files and read the extension's matching download history.
+- `storage` stores user preferences and short-lived session state.
 
-The extension cannot override Chrome's security boundaries. Users should not capture or share confidential information unless they are authorized to do so.
+## User responsibilities
+
+- Review the selected screen/window before confirming Chrome's picker.
+- Stop recording when finished.
+- Review screenshots, recordings and documentation for credentials, tokens, customer information and other sensitive content before sharing.
+- Pixelation is not guaranteed secure redaction for every use case. Prefer opaque covering and verify the exported file before distribution.
+- Deleting an item from Chrome Downloads is managed by Chrome, not by this extension's media history view.
+
+## Platform restrictions
+
+Chrome internal pages, Chrome Web Store pages, operating-system secure surfaces and DRM-protected content may be unavailable to extension capture APIs. Audio capture depends on Chrome, operating system and selected source. See `FEATURE-CHECKLIST.md` for the current delivery matrix.

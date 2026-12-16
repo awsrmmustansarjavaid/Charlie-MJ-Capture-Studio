@@ -1,25 +1,37 @@
-# User guide
+# User Guide
 
-## Quick capture
-Click the pinned extension icon. Use **Quick screenshot**, **Select area**, or **Full-page screenshot**. Files are saved through Chrome Downloads.
+## Install
 
-## Studio
-Choose **Open Capture Studio** to open the full workspace. Capture includes viewport, area, full page, selected element, manual sections and URL batch capture.
+1. Extract the repository ZIP.
+2. Open `chrome://extensions` in Google Chrome.
+3. Enable Developer mode.
+4. Choose **Load unpacked** and select the folder containing `manifest.json`.
+5. Pin Charlie MJ Capture Studio to the toolbar.
 
-## Manual scrolling
-1. Open the page you want to capture.
-2. In Studio → Capture, click **Add current section**.
-3. Scroll the webpage manually to the next section.
-4. Repeat until all required sections are collected.
-5. Click **Stitch sections**. Sections are appended in the order captured.
+## Capture
 
-For best results, use consistent viewport dimensions and scroll by approximately one viewport. The manual stitcher does not automatically remove overlap; avoid overlapping the captured sections or crop them in the image editor afterward.
+Open the target HTTP/HTTPS webpage, open the extension, and use viewport, area, full-page or element capture. Use manual section capture when a page has virtualized content or sticky elements that do not stitch cleanly. Batch capture accepts HTTP/HTTPS URLs and may request optional host access.
 
-## Image editor
-Open an image file, select a tool, set color/width, and draw on the canvas. Use Crop to selection, Rotate, or export PNG/JPEG. PDF opens Chrome's print dialog; select **Save as PDF**.
+## Edit screenshots
 
-## Recording
-Select Browser tab or Screen/window, then Start recording. Chrome asks which source to share. Stop & save downloads a WebM file. Tab audio may be included where Chrome provides it. Screen/window audio is platform-dependent.
+Open Studio → Image editor. Import an image, choose a drawing tool, adjust color and stroke width, and use undo/redo. Crop and rotate are raster operations. Title/subtitle overlays and image adjustments are permanently applied to the current image. Export PNG, JPEG or WebP. PDF uses the browser print dialog.
 
-## Settings
-Open Settings to configure caption, filename prefix, image format/quality, recording frame rate and recording quality. These values remain in the current Chrome profile.
+## Record
+
+Open Studio → Recorder. Choose the current tab, selected page area or screen/window. Chrome displays its source picker for desktop capture. Stop the recording to save a WebM file. Keep in mind that audio support depends on Chrome and the selected source.
+
+## Video and subtitles
+
+Open Studio → Video tools. Load a local video, set start/end seconds, then export the selected range as WebM. Export runs in real time and the Studio must remain open. Import SRT or VTT subtitle text, edit it, and export either format. Subtitle tracks are not burned into video by this release.
+
+## Documentation
+
+Open Studio → Documentation. Add a title, project name, introduction, screenshot images and one step description per line in matching order. Preview/print opens the browser print dialog; choose Save as PDF. HTML export embeds the selected images in a self-contained file.
+
+## Media and settings
+
+The media library lists recent completed Charlie MJ items from Chrome Downloads. Use Show in Downloads to locate a file. Preferences are available from Studio → Settings.
+
+## Privacy
+
+All processing is local. Review screenshots and recordings for secrets or personal information before sharing them. See `PRIVACY.md`.

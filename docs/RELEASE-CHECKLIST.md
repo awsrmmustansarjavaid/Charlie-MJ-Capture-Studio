@@ -1,9 +1,14 @@
-# Release checklist — 1.0.0
+# Release checklist — 2.0.0
 
-- [x] Chrome Manifest V3 package and version 1.0.0.
-- [x] No Windows desktop project, installer or native host in release ZIP.
-- [x] Popup, Studio, options and offscreen document included.
-- [x] README, architecture, user guide, privacy and testing documentation included.
-- [x] Static JavaScript and manifest validation passes.
-- [ ] Run real-browser capture/recording checklist on supported Chrome versions.
-- [ ] Verify store listing assets, screenshots, privacy disclosures and Chrome Web Store policy compliance before publishing.
+- [x] Manifest V3 version and permissions reviewed.
+- [x] Local-first architecture and permission rationale documented.
+- [x] Capture, image editing, recording and documentation workspaces included.
+- [x] Video range export and subtitle file workflows included.
+- [x] Feature delivery matrix distinguishes implemented, partial, restricted and planned items.
+- [x] Automated syntax and package validation included.
+- [ ] Run automated checks in the release environment.
+- [ ] Load unpacked extension in current stable Chrome.
+- [ ] Complete applicable manual checks in `TESTING.md` on supported operating systems.
+- [ ] Verify WebM and audio behavior on each target platform.
+- [ ] Inspect final exported media and documentation for correctness and sensitive data.
+- [ ] Tag the release with `v2.0.0` only after manual acceptance.

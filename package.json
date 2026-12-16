@@ -1,0 +1,12 @@
+{
+  "name": "charlie-mj-capture-studio",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Local-first Chrome screenshot, recording, editing and documentation extension",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "validate": "node scripts/validate-extension.mjs",
+    "package": "bash scripts/package-extension.sh"
+  },
+  "engines": { "node": ">=20" }
+}

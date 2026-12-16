@@ -1,96 +1,116 @@
-# Charlie MJ Capture Studio — Chrome Extension
+# Charlie MJ Capture Studio
 
-**Version 1.0.0 · Chrome Manifest V3 · Chrome extension only**
+**Release 2.0.0 · Chrome Manifest V3 · Local-first media workspace**
 
-Charlie MJ Capture Studio is a local-first screenshot and browser-recording workspace that runs entirely in Google Chrome. This repository intentionally contains **no Windows desktop application, installer, native host, or Native Messaging component**.
+Charlie MJ Capture Studio is a Chrome extension for webpage screenshots, scrolling capture, browser/screen recording, raster image editing, subtitle file workflows, and screenshot-based documentation. It runs locally in Chrome and does not require an account, server, or cloud upload.
 
-## Features in v1.0.0
+> **Release scope:** This repository is a tested, feature-bearing release, not a claim that every item in the original 20-group aspirational catalogue is implemented. The exact delivery status of every feature is recorded in [`docs/FEATURE-CHECKLIST.md`](docs/FEATURE-CHECKLIST.md). Browser-restricted and future features are marked honestly.
 
-### Capture
-- Visible viewport screenshot.
-- Drag-to-select screenshot region with Escape cancellation and reverse-direction selection.
-- Full-page scrolling capture and canvas stitching, coordinated by the background service worker rather than the popup.
-- Selected webpage element capture.
-- Manual scrolling capture: collect viewport sections and stitch them into a tall image.
-- Sequential HTTP/HTTPS URL batch viewport capture (asks for optional access to the specific listed sites before running).
-- Configurable image caption, PNG/JPEG output, JPEG quality and filename prefix.
+## Implemented in 2.0.0
+
+### Capture and recording
+- Visible viewport, drag-selected area, full-page scroll-and-stitch, selected element, and manual section capture.
+- Sequential batch capture for HTTP/HTTPS URL lists.
+- Localhost and development-site capture where Chrome grants access.
+- Browser-tab recording, selected webpage-area recording, and screen/window recording through Chrome's explicit picker.
+- WebM recording with browser-provided audio tracks where available.
 
 ### Image studio
-- Open local images in the Studio.
-- Freehand drawing, arrows, rectangles and text annotations.
-- Pixelate/blur-style redaction tool.
-- Rotate, crop, export PNG/JPEG and print-to-PDF.
+- Import local images; pen, arrow, rectangle, text and pixelation annotations.
+- Crop, rotate, undo, redo and reset.
+- Permanently embed a title and subtitle.
+- Brightness, contrast and saturation adjustments.
+- PNG, JPEG and WebP export; print-dialog PDF workflow.
 
-### Recording
-- Browser-tab recording with tab audio where Chrome supplies it.
-- Screen/window recording through Chrome's explicit source picker.
-- WebM recording through the browser's MediaRecorder API.
-- Frame-rate and quality preferences.
+### Video and subtitles
+- Local video preview.
+- Select start/end timestamps and export a WebM segment using browser playback capture (real-time export).
+- Import/edit/export SRT and WebVTT subtitle files.
 
-### Workspace and administration
-- Chrome Downloads history view for Charlie MJ files.
-- Settings page with local preferences.
-- Diagnostics for core APIs and browser capabilities.
-- Local-first operation: no analytics, OCR, text extraction, remote upload, account or backend.
+### Documentation
+- Create a walkthrough from multiple screenshots, title, project name, introduction and ordered step descriptions.
+- Export a self-contained HTML document with embedded images.
+- Preview/print and choose Save as PDF in Chrome's print dialog.
+
+### Workspace and privacy
+- Recent Charlie MJ downloads history and Chrome Downloads shortcuts.
+- Local preferences, capability diagnostics, release validation and packaging.
+- No analytics, remote media upload, account or backend.
 
 ## Requirements
 
-- Google Chrome 116 or newer.
-- Permission to access the active tab when a capture is requested.
-- A normal webpage (`http` or `https`) for page capture. Chrome internal pages, Chrome Web Store pages and protected content cannot be captured by extensions.
+- Google Chrome 116 or newer (current stable Chrome recommended).
+- A normal HTTP/HTTPS webpage for page capture.
+- User approval for screen/window capture through Chrome's picker.
+- Browser support for the media codec used by a given recording/export.
 
-## Install locally (unpacked)
+## Install as an unpacked extension
 
-1. Download and extract this repository ZIP.
-2. Open `chrome://extensions` in Google Chrome.
+1. Download and extract this repository.
+2. Open `chrome://extensions`.
 3. Enable **Developer mode**.
 4. Select **Load unpacked**.
-5. Choose the extracted `Charlie-MJ-Capture-Studio` folder — the folder containing `manifest.json`.
-6. Pin **Charlie MJ Capture Studio** to the Chrome toolbar.
-7. Select the extension icon and choose **Open Capture Studio**.
+5. Choose the `Charlie-MJ-Capture-Studio` folder containing `manifest.json`.
+6. Pin the extension and open it from the Chrome toolbar.
 
-No installer or external program is required.
+## Development and validation
 
-## Usage
+```bash
+npm install
+npm test
+npm run validate
+npm run package
+```
 
-- Use the toolbar popup for quick visible, area or full-page capture.
-- Open the full Studio for element capture, manual scroll stitching, URL batch capture, image editing, recording, downloads history and diagnostics. The Studio opens in a separate Chrome popup window so the original webpage remains available for capture.
-- Configure defaults using Settings in the Studio or the extension's Details → Extension options page.
-- Captures are saved using Chrome Downloads. The configured filename prefix creates a folder under Downloads.
+Or run the checks directly:
 
-## Project structure
+```bash
+node scripts/validate-extension.mjs
+bash scripts/package-extension.sh
+```
+
+The installable ZIP is written to `dist/`; generated build artifacts are excluded from source control.
+
+## Repository layout
 
 ```text
 Charlie-MJ-Capture-Studio/
 ├── manifest.json
-├── background.js          # MV3 service worker and capture orchestration
-├── popup.html/js/css      # Compact toolbar popup
-├── studio.html/js/css     # Full in-browser workspace
-├── offscreen.html/js      # Canvas processing and MediaRecorder
-├── options.html/js/css    # Persistent settings
-├── assets/icons/          # Extension icons
-├── docs/                  # Architecture, privacy, testing and user guide
-├── scripts/               # Static validation
-└── tests/                 # Unit/static tests
+├── background.js                 # MV3 capture and permission orchestration
+├── offscreen.js                  # MediaRecorder and screenshot processing
+├── popup.html / popup.js / popup.css
+├── studio.html / studio.js / studio.css
+├── options.html / options.js / options.css
+├── src/
+│   ├── video-editor/             # Video trim and subtitle tools
+│   ├── documentation/            # Screenshot walkthrough builder
+│   └── [feature domains]/        # Reserved modular boundaries for expansion
+├── assets/icons/
+├── docs/                         # Architecture, feature matrix, privacy, testing
+├── scripts/                      # Validation and release packaging
+└── .github/workflows/            # CI validation and release artifacts
 ```
 
-## Important technical limits
+## Important limitations
 
-This is a browser extension, not a native desktop recorder. It cannot capture Chrome's own UI, operating-system dialogs, arbitrary applications without Chrome's screen picker, DRM-protected video, or content Chrome itself blocks. Full-page stitching can be imperfect on virtualized feeds, sticky layouts, cross-origin frames and pages that continuously change while scrolling. Extremely long pages are downscaled to fit practical browser canvas memory limits. Manual scrolling capture is provided for pages where automatic stitching is unsuitable.
+- Chrome internal pages (`chrome://`), the Chrome Web Store, secure OS surfaces and some protected content are not available to ordinary extension capture APIs.
+- Desktop/window and monitor capture depend on Chrome's picker and operating-system support.
+- Full-page stitching may have seams on virtualized feeds, sticky layouts, cross-origin frames and dynamic pages.
+- Very large pages may be downscaled to stay within canvas limits.
+- Recording output is WebM. MP4 encoding is not bundled.
+- Video trim export records the selected playback range in real time; keep the Studio open until it completes.
+- SRT/VTT tools edit and export subtitle files but do not burn subtitles into video.
+- The image editor is raster-based, not a non-destructive multi-layer design application.
+- The media library reads Chrome Downloads history; it is not yet an IndexedDB asset manager with project folders and tags.
+- Console/network/performance diagnostics, webcam composition, multi-track editing, scheduling, and other unimplemented items are identified in the feature matrix.
 
-The image editor provides basic raster annotations and exports; it is not a professional non-destructive layer editor. PDF export uses Chrome's print dialog. Recording output is WebM; MP4 encoding and a multitrack timeline are not included in this release. Tab audio depends on Chrome capture behavior and the selected tab. Screen/window audio support varies by platform and Chrome source picker.
-
-## Validate before release
-
-```bash
-node scripts/validate-extension.mjs
-```
-
-Load the unpacked extension and run the browser test checklist in [`docs/TESTING.md`](docs/TESTING.md). Static validation does not replace testing in a real Chrome session.
-
-## Privacy
-
-See [`docs/PRIVACY.md`](docs/PRIVACY.md). The extension processes media locally and saves through Chrome Downloads. It does not send capture data to a server.
+See:
+- [`docs/FEATURE-CHECKLIST.md`](docs/FEATURE-CHECKLIST.md) — all 20 feature groups mapped to delivery status.
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — runtime architecture and data flows.
+- [`docs/IMPLEMENTATION-PLAN.md`](docs/IMPLEMENTATION-PLAN.md) — six-phase scope and future work.
+- [`docs/USER-GUIDE.md`](docs/USER-GUIDE.md) — installation and usage.
+- [`docs/TESTING.md`](docs/TESTING.md) — automated and manual acceptance checklist.
+- [`docs/PRIVACY.md`](docs/PRIVACY.md) — permissions and data handling.
 
 ## License
 
