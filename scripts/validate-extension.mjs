@@ -7,7 +7,7 @@ const manifest = JSON.parse(await readFile(path.join(root, 'manifest.json'), 'ut
 const errors = [];
 if (manifest.manifest_version !== 3) errors.push('manifest_version must be 3');
 if (!/^\d+(\.\d+){0,3}$/.test(manifest.version)) errors.push('manifest version is not a valid Chrome version');
-for (const file of ['background.js','popup.js','studio.js','offscreen.js','options.js']) {
+for (const file of ['background.js','popup.js','studio.js','studio-tools.js','offscreen.js','options.js']) {
   const result = spawnSync(process.execPath, ['--check', path.join(root,file)], { encoding:'utf8' });
   if (result.status !== 0) errors.push(`${file}: ${result.stderr || result.stdout}`);
 }

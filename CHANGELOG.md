@@ -9,3 +9,7 @@
 - Added basic raster image editing and PNG/JPEG/PDF export.
 - Added tab and screen/window WebM recording.
 - Removed all Windows desktop, installer and Native Messaging project components from the release repository.
+
+## Unreleased
+- Image editor: line, ellipse, highlighter, redaction, step markers, captions, watermark, adjustments, flip, WebP export, clipboard copy, undo/redo shortcuts.
+- Fixed: rotation can now be undone.
