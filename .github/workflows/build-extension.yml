@@ -1,0 +1,77 @@
+
+name: Build Chrome Extension
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - '**/*.js'
+      - '**/*.html'
+      - '**/*.css'
+      - 'manifest.json'
+      - 'assets/**'
+      - 'src/**'
+      - '.github/workflows/build-extension.yml'
+
+  pull_request:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Validate and Package Chrome Extension
+    runs-on: ubuntu-latest
+
+    steps:
+      # Retrieve the repository source code.
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Validate the Chrome extension manifest.
+      - name: Validate manifest
+        run: |
+          python -m json.tool manifest.json > /dev/null
+
+      # Validate JavaScript source files.
+      - name: Validate JavaScript
+        run: |
+          find . -type f -name "*.js" \
+            -not -path "./node_modules/*" \
+            -print0 | xargs -0 -r -n1 node --check
+
+      # Verify essential extension files exist.
+      - name: Verify extension structure
+        run: |
+          test -f manifest.json
+          test -f background.js
+          test -f popup.html
+          test -f popup.js
+
+      # Create a clean installable extension package.
+      - name: Package Chrome Extension
+        run: |
+          mkdir -p dist
+
+          zip -r dist/Charlie-MJ-Capture-Studio.zip . \
+            -x ".git/*" \
+               ".github/*" \
+               "node_modules/*" \
+               "dist/*" \
+               "docs/*" \
+               "tests/*" \
+               "*.zip"
+
+      # Publish the generated ZIP as a workflow artifact.
+      - name: Upload Chrome Extension
+        uses: actions/upload-artifact@v4
+        with:
+          name: Charlie-MJ-Capture-Studio-Chrome-Extension
+          path: dist/Charlie-MJ-Capture-Studio.zip
+          if-no-files-found: error
+          retention-days: 30
